@@ -1,0 +1,6 @@
+{
+  "name": "Ayuvera Natural",
+  "description": "Authentic Ayurvedic herbal oils, gentle cleansers, and daily wellness supplements with Google Sign-In and Cash on Delivery checkout.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

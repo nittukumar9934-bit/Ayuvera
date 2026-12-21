@@ -1,0 +1,193 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private customer profile and default Cash on Delivery shipping address.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 15, "pattern": "^[0-9+\\-\\s]{10,15}$" },
+        "addressLine1": { "type": "string", "minLength": 4, "maxLength": 200 },
+        "addressLine2": { "type": "string", "maxLength": 160 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "state": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "postalCode": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[0-9]{6}$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "phone", "addressLine1", "city", "state", "postalCode", "createdAt", "updatedAt"]
+    },
+    "CartItem": {
+      "title": "CartItem",
+      "description": "Persistent shopping cart item synced for an authenticated customer.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "variantId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "variantLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "unitPriceInr": { "type": "number" },
+        "mrpInr": { "type": "number" },
+        "quantity": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "productId", "variantId", "productName", "variantLabel", "unitPriceInr", "mrpInr", "quantity", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer Cash on Delivery order record with optional gift card discount.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "minLength": 6, "maxLength": 32, "pattern": "^AYV-[A-Z0-9\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerEmail": { "type": "string", "format": "email", "maxLength": 200 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 15, "pattern": "^[0-9+\\-\\s]{10,15}$" },
+        "addressLine1": { "type": "string", "minLength": 4, "maxLength": 200 },
+        "addressLine2": { "type": "string", "maxLength": 160 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "state": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "postalCode": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[0-9]{6}$" },
+        "deliveryNotes": { "type": "string", "maxLength": 240 },
+        "paymentMethod": { "type": "string", "enum": ["COD"] },
+        "paymentStatus": { "type": "string", "enum": ["pending_cod", "cancelled"] },
+        "orderStatus": { "type": "string", "enum": ["confirmed", "preparing", "shipped", "delivered", "cancelled"] },
+        "itemCount": { "type": "number" },
+        "summaryTitle": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "subtotalInr": { "type": "number" },
+        "shippingInr": { "type": "number" },
+        "discountInr": { "type": "number" },
+        "giftCardCode": { "type": "string", "maxLength": 32 },
+        "totalInr": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderNumber", "userId", "customerEmail", "customerName", "phone",
+        "addressLine1", "city", "state", "postalCode",
+        "paymentMethod", "paymentStatus", "orderStatus",
+        "itemCount", "summaryTitle", "subtotalInr", "shippingInr", "totalInr",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Individual line item inside an order subcollection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "variantId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "variantLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "unitPriceInr": { "type": "number" },
+        "quantity": { "type": "number" },
+        "lineTotalInr": { "type": "number" }
+      },
+      "required": ["userId", "orderId", "productId", "variantId", "productName", "variantLabel", "unitPriceInr", "quantity", "lineTotalInr"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Admin-managed storefront product catalog item.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "maxLength": 120 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "category": { "type": "string", "enum": ["oils", "cleansers", "supplements", "combos", "gifts"] },
+        "categoryLabel": { "type": "string", "maxLength": 60 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "imagePosition": { "type": "string", "maxLength": 40 },
+        "shortNote": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 1600 },
+        "keyHerbs": { "type": "array", "description": "Bounded up to 15 herb strings." },
+        "howToUse": { "type": "string", "maxLength": 800 },
+        "originNote": { "type": "string", "maxLength": 200 },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "number" },
+        "tag": { "type": "string", "maxLength": 40 },
+        "variants": { "type": "array", "description": "Bounded up to 8 pack size variant objects." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "name", "subtitle", "category", "categoryLabel", "imageUrl", "shortNote", "description", "keyHerbs", "howToUse", "originNote", "rating", "reviewCount", "variants", "updatedAt"]
+    },
+    "GiftCard": {
+      "title": "GiftCard",
+      "description": "Redeemable Ayuvera Natural gift card stored by uppercase code.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "amountInr": { "type": "number" },
+        "balanceInr": { "type": "number" },
+        "recipientName": { "type": "string", "maxLength": 120 },
+        "recipientEmail": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "maxLength": 240 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "amountInr", "balanceInr", "recipientName", "recipientEmail", "message", "active", "createdAt", "updatedAt"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Storefront configuration documents (popup, seo, pages).",
+      "type": "object",
+      "properties": {
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "ContactInquiry": {
+      "title": "ContactInquiry",
+      "description": "Customer inquiry submitted via Contact Us page. Strictly admin-readable.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 15 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 4, "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["new", "read", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "phone", "subject", "message", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer profile and saved delivery address."
+    },
+    "/carts/{userId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/CartItem" },
+      "description": "Persistent per-user shopping cart items."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "COD orders scoped to verified owners and admins."
+    },
+    "/orders/{orderId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/OrderItem" },
+      "description": "Order line items atomically linked to parent order."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Publicly readable product catalog managed exclusively by admins."
+    },
+    "/giftCards/{cardCode}": {
+      "schema": { "$ref": "#/entities/GiftCard" },
+      "description": "Gift cards readable by exact code for verified users; managed by admins."
+    },
+    "/siteConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Public storefront SEO, pop-up announcement, and page copy config managed by admins."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/ContactInquiry" },
+      "description": "Contact Us submissions; public create only, admin read/update/delete."
+    }
+  }
+}

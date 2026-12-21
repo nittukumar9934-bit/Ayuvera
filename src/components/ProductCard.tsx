@@ -25,8 +25,11 @@ export function ProductCard({
     ((selectedVariant.mrpInr - selectedVariant.priceInr) / selectedVariant.mrpInr) * 100
   );
 
+  const isOutOfStock = !selectedVariant.inStock;
+
   const handleQuickAdd = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (isOutOfStock) return;
     onAddToCart(product, selectedVariant);
     setJustAdded(true);
     window.setTimeout(() => setJustAdded(false), 1200);
@@ -48,10 +51,16 @@ export function ProductCard({
           objectPosition={product.imagePosition}
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
         />
-        {product.tag && (
-          <span className="absolute top-3 left-3 bg-[#FAF9F6]/92 px-2.5 py-1 text-[11px] font-medium text-[#1B3B2F] tracking-wide">
-            {product.tag}
+        {isOutOfStock ? (
+          <span className="absolute top-3 left-3 bg-[#7F1D1D] px-2.5 py-1 text-[11px] font-medium text-[#FAF9F6] tracking-wide">
+            Out of Stock
           </span>
+        ) : (
+          product.tag && (
+            <span className="absolute top-3 left-3 bg-[#FAF9F6]/92 px-2.5 py-1 text-[11px] font-medium text-[#1B3B2F] tracking-wide">
+              {product.tag}
+            </span>
+          )
         )}
       </button>
 
@@ -89,8 +98,12 @@ export function ProductCard({
                   onClick={() => setSelectedVariantId(variant.id)}
                   className={`px-2.5 py-1.5 text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'border-[#1B3B2F] bg-[#1B3B2F] text-[#FAF9F6]'
-                      : 'border-[#E2DFD6] bg-[#FAF9F6] text-[#56605A] hover:border-[#1B3B2F]/50 hover:text-[#1A211D]'
+                      ? variant.inStock
+                        ? 'border-[#1B3B2F] bg-[#1B3B2F] text-[#FAF9F6]'
+                        : 'border-[#7F1D1D] bg-[#7F1D1D] text-[#FAF9F6]'
+                      : variant.inStock
+                        ? 'border-[#E2DFD6] bg-[#FAF9F6] text-[#56605A] hover:border-[#1B3B2F]/50 hover:text-[#1A211D]'
+                        : 'border-[#E2DFD6] bg-[#F2F0EA] text-[#56605A]/70 line-through'
                   }`}
                 >
                   {variant.label.replace(' Bottle', '').replace(' (200 ml)', '').replace(' (400 ml)', '').replace(' Veg Capsules', ' caps').replace(' Glass Jar', '')}
@@ -114,14 +127,19 @@ export function ProductCard({
 
             <button
               type="button"
+              disabled={isOutOfStock}
               onClick={handleQuickAdd}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 min-h-[38px] cursor-pointer ${
-                justAdded
-                  ? 'bg-[#2B5946] text-[#FAF9F6]'
-                  : 'bg-[#1B3B2F] text-[#FAF9F6] hover:bg-[#142D24]'
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 min-h-[38px] ${
+                isOutOfStock
+                  ? 'bg-[#E2DFD6] text-[#56605A] cursor-not-allowed'
+                  : justAdded
+                    ? 'bg-[#2B5946] text-[#FAF9F6] cursor-pointer'
+                    : 'bg-[#1B3B2F] text-[#FAF9F6] hover:bg-[#142D24] cursor-pointer'
               }`}
             >
-              {justAdded ? (
+              {isOutOfStock ? (
+                <span>Out of Stock</span>
+              ) : justAdded ? (
                 <>
                   <Check className="w-3.5 h-3.5" />
                   <span>Added</span>

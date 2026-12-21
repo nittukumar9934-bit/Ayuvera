@@ -1,5 +1,5 @@
 import { type User } from 'firebase/auth';
-import { ChevronDown, ChevronUp, LogOut, Package, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, LayoutDashboard, LogOut, Package, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { formatInr } from '../data/products';
 import { signInWithGoogle, signOutAccount } from '../lib/firebase';
@@ -7,6 +7,7 @@ import {
   cancelConfirmedOrder,
   fetchOrderItems,
   fetchUserOrders,
+  isBootstrappedAdmin,
 } from '../lib/storeService';
 import { OrderItemRecord, OrderRecord } from '../types/store';
 
@@ -15,6 +16,7 @@ interface OrdersDrawerProps {
   user: User | null;
   ordersRefreshKey: number;
   onClose: () => void;
+  onOpenAdmin?: () => void;
 }
 
 const STATUS_LABEL: Record<OrderRecord['orderStatus'], string> = {
@@ -30,6 +32,7 @@ export function OrdersDrawer({
   user,
   ordersRefreshKey,
   onClose,
+  onOpenAdmin,
 }: OrdersDrawerProps) {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -321,7 +324,20 @@ export function OrdersDrawer({
         </div>
 
         {user && (
-          <div className="px-6 py-4 border-t border-[#E2DFD6] bg-white">
+          <div className="px-6 py-4 border-t border-[#E2DFD6] bg-white space-y-2">
+            {onOpenAdmin && isBootstrappedAdmin(user) && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenAdmin();
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 h-10 bg-[#1B3B2F] text-[#FAF9F6] text-xs font-medium hover:bg-[#142D24] transition-colors cursor-pointer"
+              >
+                <LayoutDashboard className="w-3.5 h-3.5" />
+                <span>Open Admin Dashboard</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={async () => {

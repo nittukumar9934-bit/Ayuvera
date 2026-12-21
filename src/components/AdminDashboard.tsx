@@ -367,6 +367,29 @@ export function AdminDashboard({
     }
   };
 
+  const handleToggleProductStock = async (product: Product) => {
+    const anyInStock = product.variants.some((v) => v.inStock);
+    const nextInStock = !anyInStock;
+    const updated: Product = {
+      ...product,
+      variants: product.variants.map((v) => ({ ...v, inStock: nextInStock })),
+    };
+    setBusy(true);
+    try {
+      await adminSaveProduct(updated);
+      await loadAllAdminData();
+      onStoreDataChanged();
+      flash(
+        'ok',
+        `${product.name} marked ${nextInStock ? 'In Stock' : 'Out of Stock'}.`
+      );
+    } catch {
+      flash('err', 'Failed to update product stock status.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleToggleOrder = async (orderId: string) => {
     if (expandedOrderId === orderId) {
       setExpandedOrderId(null);
@@ -906,22 +929,31 @@ export function AdminDashboard({
                         value={v.label}
                         onChange={(e) => updateVariant(idx, { label: e.target.value })}
                         placeholder="Pack label"
-                        className="col-span-5 h-9 px-2.5 text-xs bg-[#FAF9F6] border border-[#E2DFD6]"
+                        className="col-span-4 h-9 px-2.5 text-xs bg-[#FAF9F6] border border-[#E2DFD6]"
                       />
                       <input
                         type="number"
                         value={v.priceInr}
                         onChange={(e) => updateVariant(idx, { priceInr: Number(e.target.value) })}
                         placeholder="Price"
-                        className="col-span-3 h-9 px-2.5 text-xs bg-[#FAF9F6] border border-[#E2DFD6] tabular-nums"
+                        className="col-span-2 h-9 px-2.5 text-xs bg-[#FAF9F6] border border-[#E2DFD6] tabular-nums"
                       />
                       <input
                         type="number"
                         value={v.mrpInr}
                         onChange={(e) => updateVariant(idx, { mrpInr: Number(e.target.value) })}
                         placeholder="MRP"
-                        className="col-span-3 h-9 px-2.5 text-xs bg-[#FAF9F6] border border-[#E2DFD6] tabular-nums"
+                        className="col-span-2 h-9 px-2.5 text-xs bg-[#FAF9F6] border border-[#E2DFD6] tabular-nums"
                       />
+                      <label className="col-span-3 h-9 px-2 flex items-center gap-1.5 text-xs text-[#1A211D] bg-[#FAF9F6] border border-[#E2DFD6] cursor-pointer whitespace-nowrap">
+                        <input
+                          type="checkbox"
+                          checked={v.inStock}
+                          onChange={(e) => updateVariant(idx, { inStock: e.target.checked })}
+                          className="w-3.5 h-3.5 accent-[#1B3B2F]"
+                        />
+                        <span>{v.inStock ? 'In Stock' : 'Out of Stock'}</span>
+                      </label>
                       {editingProduct.variants.length > 1 && (
                         <button
                           type="button"
@@ -968,65 +1000,93 @@ export function AdminDashboard({
                   <th className="py-3 px-4 font-medium">Product</th>
                   <th className="py-3 px-4 font-medium">Category</th>
                   <th className="py-3 px-4 font-medium">Starting Price</th>
+                  <th className="py-3 px-4 font-medium">Stock</th>
                   <th className="py-3 px-4 font-medium text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2DFD6]">
                 {products.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-10 px-4 text-center text-xs text-[#56605A]">
-                      Click “Import Defaults” above to load all 6 built-in products into Firestore for editing or deletion.
+                    <td colSpan={5} className="py-10 px-4 text-center text-xs text-[#56605A]">
+                      Click “Import Defaults” above to load all 6 built-in products into Firestore for editing, stock toggles, or deletion.
                     </td>
                   </tr>
                 ) : (
-                  products.map((p) => (
-                    <tr key={p.id}>
-                      <td className="py-3 px-4 font-medium text-[#1A211D]">{p.name}</td>
-                      <td className="py-3 px-4 text-xs text-[#56605A]">{p.categoryLabel}</td>
-                      <td className="py-3 px-4 tabular-nums">
-                        {formatInr(p.variants[0]?.priceInr || 0)}
-                      </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        {confirmDeleteProductId === p.id ? (
-                          <div className="inline-flex items-center gap-2 text-xs">
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteProduct(p.id)}
-                              className="px-2.5 py-1 bg-[#7F1D1D] text-white cursor-pointer"
-                            >
-                              Delete
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteProductId(null)}
-                              className="px-2.5 py-1 border border-[#E2DFD6] cursor-pointer"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="inline-flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => openEditProduct(p)}
-                              aria-label={`Edit ${p.name}`}
-                              className="p-1.5 text-[#56605A] hover:text-[#1B3B2F] cursor-pointer"
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteProductId(p.id)}
-                              aria-label={`Delete ${p.name}`}
-                              className="p-1.5 text-[#56605A] hover:text-[#7F1D1D] cursor-pointer"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))
+                  products.map((p) => {
+                    const inStockCount = p.variants.filter((v) => v.inStock).length;
+                    const stockLabel =
+                      inStockCount === 0
+                        ? 'Out of Stock'
+                        : inStockCount < p.variants.length
+                          ? `Partial (${inStockCount}/${p.variants.length})`
+                          : 'In Stock';
+                    const allOut = inStockCount === 0;
+                    return (
+                      <tr key={p.id}>
+                        <td className="py-3 px-4 font-medium text-[#1A211D]">{p.name}</td>
+                        <td className="py-3 px-4 text-xs text-[#56605A]">{p.categoryLabel}</td>
+                        <td className="py-3 px-4 tabular-nums">
+                          {formatInr(p.variants[0]?.priceInr || 0)}
+                        </td>
+                        <td className="py-3 px-4 text-xs whitespace-nowrap">
+                          <span
+                            className={`font-medium ${
+                              allOut ? 'text-[#7F1D1D]' : 'text-[#1B3B2F]'
+                            }`}
+                          >
+                            {stockLabel}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          {confirmDeleteProductId === p.id ? (
+                            <div className="inline-flex items-center gap-2 text-xs">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteProduct(p.id)}
+                                className="px-2.5 py-1 bg-[#7F1D1D] text-white cursor-pointer"
+                              >
+                                Delete
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteProductId(null)}
+                                className="px-2.5 py-1 border border-[#E2DFD6] cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleToggleProductStock(p)}
+                                className="px-2.5 py-1.5 text-xs font-medium border border-[#E2DFD6] bg-[#FAF9F6] text-[#1A211D] hover:border-[#1B3B2F] disabled:opacity-50 cursor-pointer"
+                              >
+                                {allOut ? 'Mark In Stock' : 'Out of Stock'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openEditProduct(p)}
+                                aria-label={`Edit ${p.name}`}
+                                className="p-1.5 text-[#56605A] hover:text-[#1B3B2F] cursor-pointer"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteProductId(p.id)}
+                                aria-label={`Delete ${p.name}`}
+                                className="p-1.5 text-[#56605A] hover:text-[#7F1D1D] cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>

@@ -249,6 +249,10 @@ function StorefrontApp() {
     variant: ProductVariant,
     quantityToAdd = 1
   ) => {
+    if (!variant.inStock) {
+      showToast('This pack is currently out of stock');
+      return;
+    }
     const id = `${product.id}__${variant.id}`;
     let updatedItem: CartItem | null = null;
 
@@ -327,6 +331,10 @@ function StorefrontApp() {
     variant: ProductVariant,
     quantity: number
   ) => {
+    if (!variant.inStock) {
+      showToast('This pack is currently out of stock');
+      return;
+    }
     await handleAddToCart(product, variant, quantity);
     setSelectedProduct(null);
     setCartOpen(false);
@@ -865,6 +873,7 @@ function StorefrontApp() {
         user={user}
         ordersRefreshKey={ordersRefreshKey}
         onClose={() => setOrdersOpen(false)}
+        onOpenAdmin={() => navigate('admin')}
       />
 
       <PopupAnnouncement

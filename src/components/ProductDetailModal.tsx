@@ -43,6 +43,7 @@ export function ProductDetailModal({
   const selectedVariant =
     product.variants.find((v) => v.id === variantId) || product.variants[0];
   const savings = selectedVariant.mrpInr - selectedVariant.priceInr;
+  const isOutOfStock = !selectedVariant.inStock;
 
   return (
     <div
@@ -133,8 +134,13 @@ export function ProductDetailModal({
                       }`}
                     >
                       <div className="text-xs font-medium text-[#1A211D]">{variant.label}</div>
-                      <div className="text-xs tabular-nums text-[#56605A] mt-0.5">
-                        {formatInr(variant.priceInr)}
+                      <div className="flex items-center justify-between gap-2 text-xs mt-0.5">
+                        <span className="tabular-nums text-[#56605A]">
+                          {formatInr(variant.priceInr)}
+                        </span>
+                        {!variant.inStock && (
+                          <span className="text-[#7F1D1D] font-medium">Out of Stock</span>
+                        )}
                       </div>
                     </button>
                   );
@@ -147,9 +153,10 @@ export function ProductDetailModal({
               <div className="inline-flex items-center border border-[#E2DFD6] bg-white h-11">
                 <button
                   type="button"
+                  disabled={isOutOfStock}
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                   aria-label="Decrease quantity"
-                  className="w-10 h-full flex items-center justify-center text-[#1A211D] hover:bg-[#F2F0EA] transition-colors cursor-pointer"
+                  className="w-10 h-full flex items-center justify-center text-[#1A211D] hover:bg-[#F2F0EA] disabled:opacity-40 transition-colors cursor-pointer"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
@@ -158,9 +165,10 @@ export function ProductDetailModal({
                 </span>
                 <button
                   type="button"
+                  disabled={isOutOfStock}
                   onClick={() => setQuantity((q) => Math.min(20, q + 1))}
                   aria-label="Increase quantity"
-                  className="w-10 h-full flex items-center justify-center text-[#1A211D] hover:bg-[#F2F0EA] transition-colors cursor-pointer"
+                  className="w-10 h-full flex items-center justify-center text-[#1A211D] hover:bg-[#F2F0EA] disabled:opacity-40 transition-colors cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
@@ -168,22 +176,29 @@ export function ProductDetailModal({
 
               <button
                 type="button"
+                disabled={isOutOfStock}
                 onClick={() => {
+                  if (isOutOfStock) return;
                   onAddToCart(product, selectedVariant, quantity);
                   onClose();
                 }}
-                className="flex-1 h-11 px-4 text-sm font-medium border border-[#1B3B2F] text-[#1B3B2F] hover:bg-[#EBF0ED] transition-colors whitespace-nowrap cursor-pointer"
+                className="flex-1 h-11 px-4 text-sm font-medium border border-[#1B3B2F] text-[#1B3B2F] hover:bg-[#EBF0ED] disabled:border-[#E2DFD6] disabled:text-[#56605A] disabled:bg-[#F2F0EA] disabled:cursor-not-allowed transition-colors whitespace-nowrap cursor-pointer"
               >
-                Add to Bag
+                {isOutOfStock ? 'Out of Stock' : 'Add to Bag'}
               </button>
             </div>
 
             <button
               type="button"
-              onClick={() => onBuyNowCod(product, selectedVariant, quantity)}
-              className="mt-2.5 h-11 w-full bg-[#1B3B2F] text-[#FAF9F6] text-sm font-medium hover:bg-[#142D24] transition-colors cursor-pointer tabular-nums"
+              disabled={isOutOfStock}
+              onClick={() => {
+                if (!isOutOfStock) onBuyNowCod(product, selectedVariant, quantity);
+              }}
+              className="mt-2.5 h-11 w-full bg-[#1B3B2F] text-[#FAF9F6] text-sm font-medium hover:bg-[#142D24] disabled:bg-[#E2DFD6] disabled:text-[#56605A] disabled:cursor-not-allowed transition-colors cursor-pointer tabular-nums"
             >
-              Order with Cash on Delivery — {formatInr(selectedVariant.priceInr * quantity)}
+              {isOutOfStock
+                ? 'Currently Out of Stock'
+                : `Order with Cash on Delivery — ${formatInr(selectedVariant.priceInr * quantity)}`}
             </button>
 
             {/* Trust notes */}

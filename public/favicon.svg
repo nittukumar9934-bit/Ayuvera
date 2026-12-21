@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Ayuvera Natural">
+  <rect width="64" height="64" rx="14" fill="#1B3B2F" />
+  <path
+    d="M32 13C24 21 19 29.5 19 37.5C19 45.2 24.8 51 32 51C39.2 51 45 45.2 45 37.5C45 29.5 40 21 32 13Z"
+    fill="none"
+    stroke="#FAF9F6"
+    stroke-width="2.6"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M32 23V49"
+    stroke="#FAF9F6"
+    stroke-width="2.2"
+    stroke-linecap="round"
+  />
+  <path
+    d="M32 34L25.5 29.5M32 41L38.5 36.5"
+    stroke="#FAF9F6"
+    stroke-width="2"
+    stroke-linecap="round"
+  />
+</svg>

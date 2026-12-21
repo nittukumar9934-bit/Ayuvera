@@ -76,33 +76,41 @@ const FAQS = [
   },
 ];
 
-function parseHashRoute(): RouteKey {
-  const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
-  if (hash === 'about') return 'about';
-  if (hash === 'contact') return 'contact';
-  if (hash === 'privacy-policy' || hash === 'privacy') return 'privacy';
-  if (hash === 'cookies' || hash === 'cookie-policy') return 'cookies';
-  if (hash === 'gift-cards' || hash === 'gifts') return 'gift-cards';
-  if (hash === 'admin') return 'admin';
+function segmentToRoute(segment: string): RouteKey {
+  const clean = segment.replace(/^\/+|\/+$/g, '').toLowerCase();
+  if (clean === 'about') return 'about';
+  if (clean === 'contact') return 'contact';
+  if (clean === 'privacy-policy' || clean === 'privacy') return 'privacy';
+  if (clean === 'cookies' || clean === 'cookie-policy') return 'cookies';
+  if (clean === 'gift-cards' || clean === 'gifts') return 'gift-cards';
+  if (clean === 'admin') return 'admin';
   return 'home';
 }
 
-function routeToHash(route: RouteKey): string {
+function parseLocationRoute(): RouteKey {
+  // Support legacy #/route links without hijacking in-page anchors like #collection
+  if (window.location.hash.startsWith('#/')) {
+    return segmentToRoute(window.location.hash.slice(2));
+  }
+  return segmentToRoute(window.location.pathname);
+}
+
+function routeToPath(route: RouteKey): string {
   switch (route) {
     case 'about':
-      return '#/about';
+      return '/about';
     case 'contact':
-      return '#/contact';
+      return '/contact';
     case 'privacy':
-      return '#/privacy-policy';
+      return '/privacy-policy';
     case 'cookies':
-      return '#/cookies';
+      return '/cookies';
     case 'gift-cards':
-      return '#/gift-cards';
+      return '/gift-cards';
     case 'admin':
-      return '#/admin';
+      return '/admin';
     default:
-      return '#/';
+      return '/';
   }
 }
 
@@ -118,7 +126,7 @@ function readGuestCart(): CartItem[] {
 }
 
 function StorefrontApp() {
-  const [route, setRoute] = useState<RouteKey>(() => parseHashRoute());
+  const [route, setRoute] = useState<RouteKey>(() => parseLocationRoute());
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -151,14 +159,23 @@ function StorefrontApp() {
 
   const navigate = useCallback((next: RouteKey) => {
     setRoute(next);
-    window.location.hash = routeToHash(next);
+    const nextPath = routeToPath(next);
+    if (window.location.pathname !== nextPath || window.location.hash) {
+      window.history.pushState(null, '', nextPath);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
   useEffect(() => {
-    const onHashChange = () => setRoute(parseHashRoute());
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    // Clean up legacy #/route URLs in-place on first load
+    if (window.location.hash.startsWith('#/')) {
+      const legacyRoute = segmentToRoute(window.location.hash.slice(2));
+      window.history.replaceState(null, '', routeToPath(legacyRoute));
+      setRoute(legacyRoute);
+    }
+    const onPopState = () => setRoute(parseLocationRoute());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   const showToast = useCallback((message: string) => {
@@ -787,7 +804,7 @@ function StorefrontApp() {
 
           <div>
             <h3 className="text-xs font-semibold tracking-wider uppercase text-[#FAF9F6] mb-4">
-              Policies & Store
+              Policies
             </h3>
             <ul className="space-y-2.5 text-sm text-[#C7D3CC]">
               <li>
@@ -815,15 +832,6 @@ function StorefrontApp() {
                   className="hover:text-white transition-colors cursor-pointer"
                 >
                   Cookie Preferences
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => navigate('admin')}
-                  className="hover:text-white transition-colors cursor-pointer"
-                >
-                  Admin Dashboard
                 </button>
               </li>
             </ul>

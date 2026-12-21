@@ -38,41 +38,41 @@ export function getRouteSeo(route: RouteKey, seo: SeoConfig): { title: string; d
         title: 'About Us – Ayuvera Natural | Ayurvedic Craft',
         description:
           'Discover Ayuvera Natural from Sarangpur, Madhya Pradesh. Learn how we craft pure herbal oils and daily Ayurvedic supplements from in-house extracts.',
-        path: '/#/about',
+        path: '/about',
       };
     case 'contact':
       return {
         title: 'Contact Us – Ayuvera Natural Customer Care',
         description:
           'Reach Ayuvera Natural for Cash on Delivery order support, herbal product guidance, or wholesale inquiries. Our Sarangpur team responds within 24 hours.',
-        path: '/#/contact',
+        path: '/contact',
       };
     case 'privacy':
       return {
         title: 'Privacy Policy – Ayuvera Natural',
         description:
           'Read how Ayuvera Natural protects your Google Sign-In details, Cash on Delivery shipping addresses, and order history.',
-        path: '/#/privacy-policy',
+        path: '/privacy-policy',
       };
     case 'cookies':
       return {
         title: 'Cookies Policy – Ayuvera Natural',
         description:
           'Learn how Ayuvera Natural uses essential browser storage and cookies for shopping bags, Google Sign-In sessions, and preferences.',
-        path: '/#/cookies',
+        path: '/cookies',
       };
     case 'gift-cards':
       return {
         title: 'Gift Cards – Ayuvera Natural Wellness Vouchers',
         description:
           'Share authentic Ayurvedic self-care with Ayuvera Natural Gift Cards. Purchase wellness vouchers or redeem a gift card code at Cash on Delivery checkout.',
-        path: '/#/gift-cards',
+        path: '/gift-cards',
       };
     case 'admin':
       return {
         title: 'Admin Dashboard – Ayuvera Natural',
         description: 'Authorized store management dashboard for Ayuvera Natural.',
-        path: '/#/admin',
+        path: '/admin',
       };
     default:
       return {
@@ -92,7 +92,7 @@ export function usePageSeo(route: RouteKey, seo: SeoConfig): void {
     setMetaTag('meta[property="og:description"]', 'property', 'og:description', description);
     setMetaTag('meta[name="twitter:title"]', 'name', 'twitter:title', title);
     setMetaTag('meta[name="twitter:description"]', 'name', 'twitter:description', description);
-    const canonicalUrl = `${window.location.origin}${path === '/' ? window.location.pathname : path}`;
+    const canonicalUrl = `${window.location.origin}${path}`;
     setMetaTag('meta[property="og:url"]', 'property', 'og:url', canonicalUrl);
     setCanonical(canonicalUrl);
   }, [route, seo.metaTitle, seo.metaDescription]);

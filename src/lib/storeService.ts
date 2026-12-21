@@ -25,6 +25,7 @@ import {
 } from '../data/products';
 import { DEFAULT_SEO } from './seo';
 import {
+  AdminEmailRecord,
   CartItem,
   ContactInquiry,
   GiftCardRecord,
@@ -64,6 +65,14 @@ export function isBootstrappedAdmin(user: User | null): boolean {
 export async function checkIsAdmin(user: User | null): Promise<boolean> {
   if (!user || !user.emailVerified) return false;
   if (isBootstrappedAdmin(user)) return true;
+  if (user.email) {
+    try {
+      const emailSnap = await getDoc(doc(db, 'adminEmails', user.email.trim().toLowerCase()));
+      if (emailSnap.exists()) return true;
+    } catch {
+      // Fall through to legacy uid check
+    }
+  }
   try {
     const snap = await getDoc(doc(db, 'admins', user.uid));
     return snap.exists();
@@ -929,3 +938,66 @@ export async function adminDeleteInquiry(id: string): Promise<void> {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
+
+// ---------------------------------------------------------------------------
+// Owner-Only Co-Admin Email Management
+// ---------------------------------------------------------------------------
+export async function adminFetchAdminEmails(): Promise<AdminEmailRecord[]> {
+  const path = 'adminEmails';
+  try {
+    const snap = await getDocs(query(collection(db, 'adminEmails'), limit(50)));
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          email: String(data.email || d.id),
+          label: String(data.label || ''),
+          addedBy: String(data.addedBy || ''),
+          addedAtIso:
+            data.addedAt instanceof Timestamp
+              ? data.addedAt.toDate().toISOString()
+              : new Date().toISOString(),
+        };
+      })
+      .sort((a, b) => a.email.localeCompare(b.email));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function adminAddAdminEmail(params: {
+  email: string;
+  label: string;
+  addedByEmail: string;
+}): Promise<AdminEmailRecord> {
+  const normalized = params.email.trim().toLowerCase();
+  const cleanLabel = sanitizeText(params.label || '', 80);
+  const path = `adminEmails/${normalized}`;
+  try {
+    await setDoc(doc(db, 'adminEmails', normalized), {
+      email: normalized,
+      label: cleanLabel,
+      addedBy: params.addedByEmail,
+      addedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+  return {
+    email: normalized,
+    label: cleanLabel,
+    addedBy: params.addedByEmail,
+    addedAtIso: new Date().toISOString(),
+  };
+}
+
+export async function adminDeleteAdminEmail(email: string): Promise<void> {
+  const normalized = email.trim().toLowerCase();
+  const path = `adminEmails/${normalized}`;
+  try {
+    await deleteDoc(doc(db, 'adminEmails', normalized));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+

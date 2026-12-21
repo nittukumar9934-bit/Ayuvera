@@ -14,6 +14,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  ShieldCheck,
   ShoppingCart,
   Trash2,
 } from 'lucide-react';
@@ -28,10 +29,13 @@ import {
 import { signInWithGoogle, signOutAccount } from '../lib/firebase';
 import { DEFAULT_SEO } from '../lib/seo';
 import {
+  adminAddAdminEmail,
+  adminDeleteAdminEmail,
   adminDeleteGiftCard,
   adminDeleteInquiry,
   adminDeleteOrder,
   adminDeleteProduct,
+  adminFetchAdminEmails,
   adminFetchAllOrders,
   adminFetchGiftCards,
   adminFetchInquiries,
@@ -46,6 +50,7 @@ import {
   checkIsAdmin,
   fetchOrderItems,
   fetchStoreProducts,
+  isBootstrappedAdmin,
 } from '../lib/storeService';
 import {
   BOOTSTRAPPED_ADMIN_EMAIL,
@@ -53,6 +58,7 @@ import {
   slugifyProductId,
 } from '../lib/validation';
 import {
+  AdminEmailRecord,
   ContactInquiry,
   GiftCardRecord,
   InquiryStatus,
@@ -67,7 +73,7 @@ import {
   SeoConfig,
 } from '../types/store';
 
-type AdminTab = 'overview' | 'products' | 'orders' | 'gift-cards' | 'popup-seo' | 'pages' | 'inquiries';
+type AdminTab = 'overview' | 'products' | 'orders' | 'gift-cards' | 'popup-seo' | 'pages' | 'inquiries' | 'admins';
 
 interface AdminDashboardProps {
   user: User | null;
@@ -118,6 +124,12 @@ export function AdminDashboard({
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [giftCards, setGiftCards] = useState<GiftCardRecord[]>([]);
   const [inquiries, setInquiries] = useState<ContactInquiry[]>([]);
+  const [adminEmails, setAdminEmails] = useState<AdminEmailRecord[]>([]);
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [newAdminLabel, setNewAdminLabel] = useState('');
+  const [confirmRemoveAdminEmail, setConfirmRemoveAdminEmail] = useState<string | null>(null);
+
+  const isPrimaryOwner = isBootstrappedAdmin(user);
 
   // Product editor state
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -187,22 +199,24 @@ export function AdminDashboard({
     if (!isAdmin) return;
     setBusy(true);
     try {
-      const [prods, ords, cards, inqs] = await Promise.all([
+      const [prods, ords, cards, inqs, adminsList] = await Promise.all([
         fetchStoreProducts(),
         adminFetchAllOrders(),
         adminFetchGiftCards(),
         adminFetchInquiries(),
+        isPrimaryOwner ? adminFetchAdminEmails() : Promise.resolve([]),
       ]);
       setProducts(prods);
       setOrders(ords);
       setGiftCards(cards);
       setInquiries(inqs);
+      setAdminEmails(adminsList);
     } catch {
       flash('err', 'Failed to refresh some records from Firestore.');
     } finally {
       setBusy(false);
     }
-  }, [isAdmin, flash]);
+  }, [isAdmin, isPrimaryOwner, flash]);
 
   useEffect(() => {
     if (isAdmin) {
@@ -542,6 +556,55 @@ export function AdminDashboard({
     }
   };
 
+  const handleAddAdminEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const normalized = newAdminEmail.trim().toLowerCase();
+    const emailPattern = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/;
+    if (!emailPattern.test(normalized)) {
+      flash('err', 'Enter a valid Google email address.');
+      return;
+    }
+    if (normalized === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) {
+      flash('err', 'That email is already the primary store owner.');
+      return;
+    }
+    if (!user?.email) return;
+    setBusy(true);
+    try {
+      const saved = await adminAddAdminEmail({
+        email: normalized,
+        label: newAdminLabel,
+        addedByEmail: user.email,
+      });
+      setAdminEmails((prev) =>
+        [...prev.filter((r) => r.email !== saved.email), saved].sort((a, b) =>
+          a.email.localeCompare(b.email)
+        )
+      );
+      setNewAdminEmail('');
+      setNewAdminLabel('');
+      flash('ok', `Granted admin access to ${saved.email}.`);
+    } catch {
+      flash('err', 'Could not add admin email. Ensure rules are deployed and try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRemoveAdminEmail = async (email: string) => {
+    setBusy(true);
+    try {
+      await adminDeleteAdminEmail(email);
+      setAdminEmails((prev) => prev.filter((r) => r.email !== email));
+      setConfirmRemoveAdminEmail(null);
+      flash('ok', `Removed admin access for ${email}.`);
+    } catch {
+      flash('err', 'Could not remove admin email.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const navItems: { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'products', label: 'Products', icon: Package },
@@ -550,6 +613,7 @@ export function AdminDashboard({
     { id: 'popup-seo', label: 'Pop-Up & SEO', icon: Megaphone },
     { id: 'pages', label: 'Store Pages', icon: FileText },
     { id: 'inquiries', label: 'Inquiries', icon: Mail },
+    ...(isPrimaryOwner ? [{ id: 'admins' as AdminTab, label: 'Admin Access', icon: ShieldCheck }] : []),
   ];
 
   const updateVariant = (idx: number, patch: Partial<ProductVariant>) => {
@@ -1722,6 +1786,115 @@ export function AdminDashboard({
               </div>
             ))
           )}
+        </div>
+      )}
+      {/* ADMIN ACCESS (Primary Owner Only) */}
+      {tab === 'admins' && isPrimaryOwner && (
+        <div className="space-y-6 max-w-3xl">
+          <div>
+            <h2 className="font-display text-2xl text-[#1A211D]">Admin Access</h2>
+            <p className="text-xs text-[#56605A] mt-1">
+              Add additional verified Google email addresses to grant access to this Admin Dashboard. Only the primary owner can add or remove co-admins.
+            </p>
+          </div>
+
+          <form onSubmit={handleAddAdminEmail} className="bg-white border border-[#E2DFD6] p-6 space-y-4">
+            <h3 className="text-sm font-semibold text-[#1A211D]">Add Co-Admin Email</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+              <div className="sm:col-span-6">
+                <label className="block text-xs text-[#56605A] mb-1">Google Email Address</label>
+                <input
+                  type="email"
+                  required
+                  value={newAdminEmail}
+                  onChange={(e) => setNewAdminEmail(e.target.value)}
+                  placeholder="partner@gmail.com"
+                  className="w-full h-10 px-3 text-sm bg-[#FAF9F6] border border-[#E2DFD6]"
+                />
+              </div>
+              <div className="sm:col-span-4">
+                <label className="block text-xs text-[#56605A] mb-1">Label / Note (Optional)</label>
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={newAdminLabel}
+                  onChange={(e) => setNewAdminLabel(e.target.value)}
+                  placeholder="Store Manager"
+                  className="w-full h-10 px-3 text-sm bg-[#FAF9F6] border border-[#E2DFD6]"
+                />
+              </div>
+              <div className="sm:col-span-2 flex items-end">
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="w-full h-10 px-4 bg-[#1B3B2F] text-[#FAF9F6] text-xs font-medium hover:bg-[#142D24] disabled:opacity-50 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add</span>
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <div className="bg-white border border-[#E2DFD6] divide-y divide-[#E2DFD6]">
+            <div className="px-5 py-4 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <div className="text-sm font-medium text-[#1A211D] truncate">
+                  {BOOTSTRAPPED_ADMIN_EMAIL}
+                </div>
+                <div className="text-xs text-[#56605A]">Primary Owner · Cannot be removed</div>
+              </div>
+              <span className="text-xs font-medium text-[#1B3B2F] shrink-0">Owner</span>
+            </div>
+
+            {adminEmails.length === 0 ? (
+              <div className="px-5 py-6 text-xs text-[#56605A]">
+                No co-admin emails added yet. Enter a Google email above to grant dashboard access.
+              </div>
+            ) : (
+              adminEmails.map((row) => (
+                <div key={row.email} className="px-5 py-4 flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-[#1A211D] truncate">{row.email}</div>
+                    <div className="text-xs text-[#56605A]">
+                      {row.label ? `${row.label} · ` : ''}
+                      Added {new Date(row.addedAtIso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {confirmRemoveAdminEmail === row.email ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleRemoveAdminEmail(row.email)}
+                          className="px-3 py-1.5 bg-[#7F1D1D] text-white text-xs font-medium hover:bg-[#661717] disabled:opacity-50 cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRemoveAdminEmail(null)}
+                          className="px-3 py-1.5 border border-[#E2DFD6] text-xs cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRemoveAdminEmail(row.email)}
+                        aria-label={`Remove admin access for ${row.email}`}
+                        className="h-9 px-2.5 border border-[#E2DFD6] text-[#56605A] hover:text-[#7F1D1D] cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         </div>
       )}
     </div>

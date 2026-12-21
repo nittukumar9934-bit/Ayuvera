@@ -179,3 +179,11 @@ export interface CustomerReview {
   quote: string;
   outcome: string;
 }
+
+export interface AdminEmailRecord {
+  email: string;
+  label: string;
+  addedBy: string;
+  addedAtIso: string;
+}
+

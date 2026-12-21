@@ -30,15 +30,29 @@ service cloud.firestore {
       return isVerifiedUser() && request.auth.uid == userId;
     }
 
+    function isPrimaryAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'nittukumar9934@gmail.com';
+    }
+
     function isAdmin() {
       return isVerifiedUser() && (
-        request.auth.token.email == 'nittukumar9934@gmail.com'
+        (request.auth.token.email is string && request.auth.token.email.lower() == 'nittukumar9934@gmail.com')
+        || (request.auth.token.email is string && exists(/databases/$(database)/documents/adminEmails/$(request.auth.token.email.lower())))
         || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
 
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidAdminEmailId(email) {
+      return email is string
+        && email.size() >= 5
+        && email.size() <= 200
+        && email.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
     }
 
     function isValidPhone(phone) {
@@ -264,12 +278,50 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidAdminEmail(data) {
+      return data.keys().hasAll(['email', 'label', 'addedBy', 'addedAt'])
+        && data.keys().hasOnly(['email', 'label', 'addedBy', 'addedAt'])
+        && isValidAdminEmailId(data.email)
+        && data.label is string && data.label.size() <= 80
+        && isValidEmail(data.addedBy)
+        && data.addedAt is timestamp;
+    }
+
     // ---------------------------------------------------------
     // Admins Lookup Collection
     // ---------------------------------------------------------
     match /admins/{uid} {
       allow get: if isSignedIn() && request.auth.uid == uid;
       allow list, create, update, delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Owner-Managed Co-Admin Emails Allowlist
+    // ---------------------------------------------------------
+    match /adminEmails/{email} {
+      allow get: if isPrimaryAdmin()
+        || (isVerifiedUser()
+          && request.auth.token.email is string
+          && request.auth.token.email.lower() == email);
+      allow list: if isPrimaryAdmin();
+
+      allow create: if isPrimaryAdmin()
+        && isValidAdminEmailId(email)
+        && isValidAdminEmail(incoming())
+        && incoming().email == email
+        && incoming().addedBy == request.auth.token.email
+        && incoming().addedAt == request.time;
+
+      allow update: if isPrimaryAdmin()
+        && isValidAdminEmailId(email)
+        && isValidAdminEmail(incoming())
+        && incoming().email == existing().email
+        && incoming().addedBy == existing().addedBy
+        && incoming().addedAt == existing().addedAt;
+
+      allow delete: if isPrimaryAdmin()
+        && isValidAdminEmailId(email)
+        && email != 'nittukumar9934@gmail.com';
     }
 
     // ---------------------------------------------------------

@@ -5,9 +5,9 @@ import { formatInr } from '../data/products';
 import { signInWithGoogle, signOutAccount } from '../lib/firebase';
 import {
   cancelConfirmedOrder,
+  checkIsAdmin,
   fetchOrderItems,
   fetchUserOrders,
-  isBootstrappedAdmin,
 } from '../lib/storeService';
 import { OrderItemRecord, OrderRecord } from '../types/store';
 
@@ -42,8 +42,27 @@ export function OrdersDrawer({
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  const [canAccessAdmin, setCanAccessAdmin] = useState(false);
 
   const uid = user?.uid;
+
+  useEffect(() => {
+    if (!open || !user) {
+      setCanAccessAdmin(false);
+      return;
+    }
+    let active = true;
+    checkIsAdmin(user)
+      .then((ok) => {
+        if (active) setCanAccessAdmin(ok);
+      })
+      .catch(() => {
+        if (active) setCanAccessAdmin(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, user]);
 
   useEffect(() => {
     if (!open || !uid) {
@@ -325,7 +344,7 @@ export function OrdersDrawer({
 
         {user && (
           <div className="px-6 py-4 border-t border-[#E2DFD6] bg-white space-y-2">
-            {onOpenAdmin && isBootstrappedAdmin(user) && (
+            {onOpenAdmin && canAccessAdmin && (
               <button
                 type="button"
                 onClick={() => {

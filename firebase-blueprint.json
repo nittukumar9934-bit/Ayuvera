@@ -154,6 +154,18 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "email", "phone", "subject", "message", "status", "createdAt"]
+    },
+    "AdminEmail": {
+      "title": "AdminEmail",
+      "description": "Authorized co-admin Google email address managed exclusively by the primary owner.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 200 },
+        "label": { "type": "string", "maxLength": 80 },
+        "addedBy": { "type": "string", "format": "email", "maxLength": 200 },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "label", "addedBy", "addedAt"]
     }
   },
   "firestore": {
@@ -188,6 +200,10 @@
     "/inquiries/{inquiryId}": {
       "schema": { "$ref": "#/entities/ContactInquiry" },
       "description": "Contact Us submissions; public create only, admin read/update/delete."
+    },
+    "/adminEmails/{email}": {
+      "schema": { "$ref": "#/entities/AdminEmail" },
+      "description": "Co-admin allowlist keyed by lowercase Google email; managed exclusively by the primary admin."
     }
   }
 }

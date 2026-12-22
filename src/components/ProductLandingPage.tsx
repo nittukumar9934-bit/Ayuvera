@@ -86,7 +86,7 @@ export function ProductLandingPage({
   };
 
   return (
-    <div className="bg-[#FAF9F6] pb-24 lg:pb-16">
+    <div className="bg-[#FAF9F6] pb-28">
       {/* Breadcrumb bar */}
       <div className="max-w-7xl mx-auto px-6 md:px-10 pt-6 pb-4 flex items-center justify-between gap-4 border-b border-[#E2DFD6]/70">
         <button
@@ -267,7 +267,7 @@ export function ProductLandingPage({
           <div className="mt-6 pt-5 border-t border-[#E2DFD6] space-y-2.5 text-xs sm:text-sm text-[#56605A]">
             <div className="flex items-center gap-2.5">
               <Banknote className="w-4 h-4 text-[#1B3B2F] shrink-0" strokeWidth={1.6} />
-              <span>Cash on Delivery only · Verified Google Sign-In confirms your order</span>
+              <span>Cash on Delivery only · No sign-in required to place your order</span>
             </div>
             <div className="flex items-center gap-2.5">
               <Truck className="w-4 h-4 text-[#1B3B2F] shrink-0" strokeWidth={1.6} />
@@ -348,22 +348,69 @@ export function ProductLandingPage({
         onReviewsUpdated={handleReviewsUpdated}
       />
 
-      {/* Mobile Sticky COD Bar */}
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E2DFD6] px-4 py-3 flex items-center justify-between gap-3 shadow-[0_-8px_24px_-12px_rgba(27,59,47,0.18)]">
-        <div className="tabular-nums min-w-0">
-          <div className="text-xs text-[#56605A] truncate">{selectedVariant.label}</div>
-          <div className="text-base font-semibold text-[#1A211D]">{formatInr(totalPrice)}</div>
+      {/* Static Fixed Cash on Delivery Bar (Visible on both desktop & mobile while scrolling) */}
+      <div className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-sm border-t border-[#E2DFD6] shadow-[0_-8px_24px_-12px_rgba(27,59,47,0.18)]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 py-3 flex items-center justify-between gap-3 sm:gap-6">
+          <div className="min-w-0">
+            <div className="hidden sm:block text-sm font-medium text-[#1A211D] truncate">
+              {product.name}
+            </div>
+            <div className="flex items-center gap-2 text-xs text-[#56605A] tabular-nums">
+              <span className="truncate">{selectedVariant.label}</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-sm sm:text-base font-semibold text-[#1A211D]">
+                {formatInr(totalPrice)}
+              </span>
+              {savings > 0 && (
+                <span className="hidden md:inline text-xs font-medium text-[#1B3B2F]">
+                  Save {formatInr(savings * quantity)}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="hidden sm:inline-flex items-center border border-[#E2DFD6] bg-[#FAF9F6] h-11">
+              <button
+                type="button"
+                disabled={isOutOfStock}
+                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                aria-label="Decrease quantity"
+                className="w-9 h-full flex items-center justify-center text-[#1A211D] hover:bg-[#F2F0EA] disabled:opacity-40 cursor-pointer"
+              >
+                <Minus className="w-3.5 h-3.5" />
+              </button>
+              <span className="w-8 text-center text-sm font-medium tabular-nums">
+                {quantity}
+              </span>
+              <button
+                type="button"
+                disabled={isOutOfStock}
+                onClick={() => setQuantity((q) => Math.min(20, q + 1))}
+                aria-label="Increase quantity"
+                className="w-9 h-full flex items-center justify-center text-[#1A211D] hover:bg-[#F2F0EA] disabled:opacity-40 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              disabled={isOutOfStock}
+              onClick={() => {
+                if (!isOutOfStock) onBuyNowCod(product, selectedVariant, quantity);
+              }}
+              className="h-11 px-5 sm:px-7 bg-[#1B3B2F] text-[#FAF9F6] text-xs sm:text-sm font-medium hover:bg-[#142D24] disabled:bg-[#E2DFD6] disabled:text-[#56605A] disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer tabular-nums transition-colors"
+            >
+              <Banknote className="w-4 h-4 shrink-0 hidden sm:block" />
+              <span>
+                {isOutOfStock
+                  ? 'Out of Stock'
+                  : `Order Cash on Delivery — ${formatInr(totalPrice)}`}
+              </span>
+            </button>
+          </div>
         </div>
-        <button
-          type="button"
-          disabled={isOutOfStock}
-          onClick={() => {
-            if (!isOutOfStock) onBuyNowCod(product, selectedVariant, quantity);
-          }}
-          className="px-5 py-3 bg-[#1B3B2F] text-[#FAF9F6] text-xs font-medium hover:bg-[#142D24] disabled:bg-[#E2DFD6] disabled:text-[#56605A] whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          {isOutOfStock ? 'Out of Stock' : 'Order Cash on Delivery'}
-        </button>
       </div>
     </div>
   );

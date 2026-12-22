@@ -63,8 +63,8 @@ const POPUP_DISMISSED_KEY = 'ayuvera_popup_dismissed_v1';
 
 const FAQS = [
   {
-    q: 'Why is Google Sign-In required before placing an order?',
-    a: 'We offer Cash on Delivery exclusively to keep shopping risk-free. Verifying your Google account helps us confirm genuine orders, send dispatch updates, and let you manage or cancel orders under your private account.',
+    q: 'Do I need to sign in before placing an order?',
+    a: 'No. Anyone can place a Cash on Delivery order directly as a guest by entering their delivery address and mobile number. Signing in with Google is optional and helps if you want to save addresses, view order history, or redeem gift cards.',
   },
   {
     q: 'Can I pay using UPI, debit card, or net banking?',
@@ -978,7 +978,7 @@ function StorefrontApp() {
         <div className="border-t border-white/10">
           <div className="max-w-7xl mx-auto px-6 md:px-10 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#A7B6AD]">
             <span>© {new Date().getFullYear()} Ayuvera Natural. All rights reserved.</span>
-            <span>Google Sign-In · Cash on Delivery Only</span>
+            <span>No Sign-In Required · Cash on Delivery Only</span>
           </div>
         </div>
       </footer>
@@ -1073,7 +1073,7 @@ function StorefrontApp() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 bg-[#1B3B2F] text-[#FAF9F6] px-5 py-3 text-xs font-medium shadow-lg whitespace-nowrap"
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-[#1B3B2F] text-[#FAF9F6] px-5 py-3 text-xs font-medium shadow-lg whitespace-nowrap"
         >
           {toast}
         </div>

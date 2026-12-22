@@ -216,7 +216,7 @@ export function ProductDetailModal({
             <div className="mt-5 pt-4 border-t border-[#E2DFD6] space-y-2 text-xs text-[#56605A]">
               <div className="flex items-center gap-2">
                 <Banknote className="w-4 h-4 text-[#1B3B2F] shrink-0" strokeWidth={1.6} />
-                <span>Pay cash on delivery · Verified Google Sign-In required at checkout</span>
+                <span>Pay cash on delivery · No sign-in required at checkout</span>
               </div>
               <div className="flex items-center gap-2">
                 <Truck className="w-4 h-4 text-[#1B3B2F] shrink-0" strokeWidth={1.6} />

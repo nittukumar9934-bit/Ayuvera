@@ -71,6 +71,7 @@ export function CheckoutModal({
   onOrderPlaced,
   onOpenOrders,
 }: CheckoutModalProps) {
+  const [guestEmail, setGuestEmail] = useState('');
   const [address, setAddress] = useState<ShippingAddress>(EMPTY_ADDRESS);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof ShippingAddress, string>>>({});
   const [saveAddress, setSaveAddress] = useState(true);
@@ -184,10 +185,6 @@ export function CheckoutModal({
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !user.emailVerified) {
-      setSubmitError('Please sign in with your verified Google account to place a COD order.');
-      return;
-    }
 
     const validation = validateShippingAddress(address);
     if (!validation.valid) {
@@ -201,15 +198,17 @@ export function CheckoutModal({
     try {
       const placed = await placeCodOrder({
         user,
+        guestEmail: isVerifiedGoogleUser ? undefined : guestEmail,
         items,
         address,
-        saveAddress,
+        saveAddress: isVerifiedGoogleUser && saveAddress,
         existingProfile: profile,
-        appliedGiftCard,
+        appliedGiftCard: isVerifiedGoogleUser ? appliedGiftCard : null,
       });
       setConfirmedOrder(placed);
       setAppliedGiftCard(null);
       setGiftCodeInput('');
+      setGuestEmail('');
       onOrderPlaced(placed);
     } catch (err) {
       let friendly = 'Unable to place your order right now. Please try again.';
@@ -266,7 +265,9 @@ export function CheckoutModal({
               Thank you, {confirmedOrder.customerName}
             </h3>
             <p className="text-sm text-[#56605A] leading-relaxed mb-6">
-              Your Cash on Delivery order has been confirmed and saved to your Google account. Keep the exact amount ready when the courier arrives.
+              {confirmedOrder.userId === 'guest'
+                ? 'Your Cash on Delivery order has been confirmed. Please note your order number below and keep the exact amount ready when the courier arrives.'
+                : 'Your Cash on Delivery order has been confirmed and saved to your Google account. Keep the exact amount ready when the courier arrives.'}
             </p>
 
             <div className="bg-white border border-[#E2DFD6] text-left p-5 space-y-3 mb-7 text-sm">
@@ -296,10 +297,12 @@ export function CheckoutModal({
                   {formatInr(confirmedOrder.totalInr)}
                 </span>
               </div>
-              <div className="flex justify-between gap-4">
-                <span className="text-[#56605A]">Verified Email</span>
-                <span className="text-[#1A211D] truncate">{confirmedOrder.customerEmail}</span>
-              </div>
+              {confirmedOrder.customerEmail && (
+                <div className="flex justify-between gap-4">
+                  <span className="text-[#56605A]">Email</span>
+                  <span className="text-[#1A211D] truncate">{confirmedOrder.customerEmail}</span>
+                </div>
+              )}
               <div className="pt-3 border-t border-[#E2DFD6]">
                 <span className="block text-xs text-[#56605A] mb-1">Shipping Address</span>
                 <p className="text-[#1A211D] leading-relaxed">
@@ -314,20 +317,26 @@ export function CheckoutModal({
             </div>
 
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenOrders();
-                }}
-                className="px-6 py-3 text-sm font-medium bg-[#1B3B2F] text-[#FAF9F6] hover:bg-[#142D24] transition-colors cursor-pointer"
-              >
-                View My Orders
-              </button>
+              {confirmedOrder.userId !== 'guest' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenOrders();
+                  }}
+                  className="px-6 py-3 text-sm font-medium bg-[#1B3B2F] text-[#FAF9F6] hover:bg-[#142D24] transition-colors cursor-pointer"
+                >
+                  View My Orders
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onClose}
-                className="px-6 py-3 text-sm font-medium border border-[#E2DFD6] bg-white text-[#1A211D] hover:bg-[#F2F0EA] transition-colors cursor-pointer"
+                className={`px-6 py-3 text-sm font-medium transition-colors cursor-pointer ${
+                  confirmedOrder.userId === 'guest'
+                    ? 'bg-[#1B3B2F] text-[#FAF9F6] hover:bg-[#142D24]'
+                    : 'border border-[#E2DFD6] bg-white text-[#1A211D] hover:bg-[#F2F0EA]'
+                }`}
               >
                 Continue Shopping
               </button>
@@ -335,7 +344,7 @@ export function CheckoutModal({
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12">
-            <div className="lg:col-span-7 p-6 md:p-8 space-y-7">
+            <div className="lg:col-span-7 p-6 md:p-8 flex flex-col gap-7">
               {submitError && (
                 <div
                   role="alert"
@@ -345,42 +354,42 @@ export function CheckoutModal({
                 </div>
               )}
 
-              <section aria-labelledby="step-auth">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 id="step-auth" className="text-sm font-semibold text-[#1A211D]">
-                    1. Google Account Verification (Required)
+              <section aria-labelledby="step-auth" className="order-last">
+                <div className="flex items-center justify-between mb-2.5">
+                  <h3 id="step-auth" className="text-xs font-medium text-[#56605A]">
+                    Optional: Save address &amp; track orders with Google
                   </h3>
                   {isVerifiedGoogleUser && (
-                    <span className="text-xs font-medium text-[#1B3B2F]">Verified</span>
+                    <span className="text-xs font-medium text-[#1B3B2F]">Signed in</span>
                   )}
                 </div>
 
                 {!isVerifiedGoogleUser ? (
-                  <div className="bg-white border border-[#E2DFD6] p-5">
-                    <p className="text-sm text-[#56605A] leading-relaxed mb-4">
-                      To protect Cash on Delivery shipments from fake bookings, all orders require signing in with a verified Google account.
+                  <div className="bg-white border border-[#E2DFD6] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-xs text-[#56605A] leading-relaxed">
+                      You can order straight away below as a guest, or sign in to auto-fill addresses and redeem gift cards.
                     </p>
                     <button
                       type="button"
                       disabled={authBusy}
                       onClick={handleGoogleSignIn}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-6 py-3 bg-white border border-[#1A211D]/25 text-sm font-medium text-[#1A211D] hover:bg-[#F2F0EA] transition-colors disabled:opacity-60 cursor-pointer"
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-white border border-[#1A211D]/25 text-xs font-medium text-[#1A211D] hover:bg-[#F2F0EA] transition-colors disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <GoogleIcon />
-                      <span>{authBusy ? 'Signing in…' : 'Continue with Google'}</span>
+                      <span>{authBusy ? 'Signing in…' : 'Sign in (Optional)'}</span>
                     </button>
                   </div>
                 ) : (
-                  <div className="bg-white border border-[#E2DFD6] px-4 py-3.5 flex items-center justify-between gap-4">
+                  <div className="bg-white border border-[#E2DFD6] px-4 py-3 flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 bg-[#1B3B2F] text-[#FAF9F6] text-xs font-semibold flex items-center justify-center shrink-0">
+                      <div className="w-8 h-8 bg-[#1B3B2F] text-[#FAF9F6] text-xs font-semibold flex items-center justify-center shrink-0">
                         {(user?.displayName || user?.email || 'A').charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0">
-                        <div className="text-sm font-medium text-[#1A211D] truncate">
+                        <div className="text-xs font-medium text-[#1A211D] truncate">
                           {user?.displayName || 'Verified Customer'}
                         </div>
-                        <div className="text-xs text-[#56605A] truncate">{user?.email}</div>
+                        <div className="text-[11px] text-[#56605A] truncate">{user?.email}</div>
                       </div>
                     </div>
                     <button
@@ -396,13 +405,15 @@ export function CheckoutModal({
               </section>
 
               <form id="cod-checkout-form" onSubmit={handlePlaceOrder} className="space-y-7">
-                <section
-                  aria-labelledby="step-address"
-                  className={!isVerifiedGoogleUser ? 'opacity-50 pointer-events-none select-none' : ''}
-                >
-                  <h3 id="step-address" className="text-sm font-semibold text-[#1A211D] mb-3">
-                    2. Delivery Address
-                  </h3>
+                <section aria-labelledby="step-address">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h3 id="step-address" className="text-sm font-semibold text-[#1A211D]">
+                      1. Delivery Address
+                    </h3>
+                    <span className="text-xs text-[#56605A]">
+                      No sign-in required
+                    </span>
+                  </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
@@ -547,20 +558,37 @@ export function CheckoutModal({
                     </div>
                   </div>
 
-                  <label className="mt-3.5 flex items-center gap-2.5 text-xs text-[#56605A] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={saveAddress}
-                      onChange={(e) => setSaveAddress(e.target.checked)}
-                      className="w-4 h-4 accent-[#1B3B2F]"
-                    />
-                    <span>Save this address to my account for future COD orders</span>
-                  </label>
+                  {!isVerifiedGoogleUser ? (
+                    <div className="mt-3.5">
+                      <label htmlFor="cod-email" className="block text-xs font-medium text-[#56605A] mb-1">
+                        Email Address (Optional)
+                      </label>
+                      <input
+                        id="cod-email"
+                        type="email"
+                        maxLength={SCHEMA_LIMITS.emailMax}
+                        value={guestEmail}
+                        onChange={(e) => setGuestEmail(e.target.value)}
+                        placeholder="you@example.com (for dispatch updates)"
+                        className="w-full h-10 px-3 text-sm bg-white border border-[#E2DFD6] text-[#1A211D]"
+                      />
+                    </div>
+                  ) : (
+                    <label className="mt-3.5 flex items-center gap-2.5 text-xs text-[#56605A] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={saveAddress}
+                        onChange={(e) => setSaveAddress(e.target.checked)}
+                        className="w-4 h-4 accent-[#1B3B2F]"
+                      />
+                      <span>Save this address to my account for future COD orders</span>
+                    </label>
+                  )}
                 </section>
 
                 <section aria-labelledby="step-payment">
                   <h3 id="step-payment" className="text-sm font-semibold text-[#1A211D] mb-3">
-                    3. Payment Method
+                    2. Payment Method
                   </h3>
 
                   <div className="bg-[#EBF0ED] border border-[#1B3B2F] p-4 flex items-start gap-3">
@@ -677,21 +705,19 @@ export function CheckoutModal({
                 <button
                   type="submit"
                   form="cod-checkout-form"
-                  disabled={!isVerifiedGoogleUser || submitting || items.length === 0}
+                  disabled={submitting || items.length === 0}
                   className="w-full h-12 bg-[#1B3B2F] text-[#FAF9F6] text-sm font-medium hover:bg-[#142D24] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer tabular-nums"
                 >
                   {submitting
                     ? 'Confirming COD Order…'
-                    : isVerifiedGoogleUser
-                      ? `Place COD Order — ${formatInr(total)}`
-                      : 'Sign in with Google to Place Order'}
+                    : `Place COD Order — ${formatInr(total)}`}
                 </button>
               </div>
 
               <div className="mt-4 flex items-start gap-2 text-xs text-[#56605A]">
                 <ShieldCheck className="w-4 h-4 text-[#1B3B2F] shrink-0 mt-0.5" />
                 <span>
-                  Orders are saved directly to your verified Google account. You can inspect or cancel confirmed orders anytime under Orders.
+                  No sign-in or advance payment required. Pay the exact amount in cash when your parcel arrives.
                 </span>
               </div>
             </aside>

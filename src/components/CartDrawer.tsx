@@ -201,7 +201,7 @@ export function CartDrawer({
 
             <div className="mt-3 flex items-center justify-center gap-1.5 text-xs text-[#56605A]">
               <Banknote className="w-3.5 h-3.5 text-[#1B3B2F]" />
-              <span>Google Sign-In required · Cash on Delivery only</span>
+              <span>No sign-in required · Cash on Delivery only</span>
             </div>
           </div>
         )}

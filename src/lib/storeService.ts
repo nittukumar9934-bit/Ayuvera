@@ -389,26 +389,37 @@ export async function lookupGiftCard(rawCode: string): Promise<GiftCardRecord | 
 // Cash on Delivery Checkout (Atomic Batch + Optional Gift Card Deduction)
 // ---------------------------------------------------------------------------
 export async function placeCodOrder(params: {
-  user: User;
+  user: User | null;
+  guestEmail?: string;
   items: CartItem[];
   address: ShippingAddress;
   saveAddress: boolean;
   existingProfile: UserProfile | null;
   appliedGiftCard?: GiftCardRecord | null;
 }): Promise<OrderRecord> {
-  const { user, items, address, saveAddress, existingProfile, appliedGiftCard } = params;
-  if (!user.email) {
-    throw new Error('A verified Google email is required to place a COD order.');
-  }
+  const { user, guestEmail, items, address, saveAddress, existingProfile, appliedGiftCard } = params;
+  const isVerifiedSignedIn = Boolean(user && user.emailVerified && user.email);
   if (items.length === 0) {
     throw new Error('Your shopping bag is empty.');
   }
+
+  const orderUserId = isVerifiedSignedIn && user ? user.uid : 'guest';
+  const rawGuestEmail = sanitizeText(guestEmail || '', SCHEMA_LIMITS.emailMax);
+  const resolvedEmail =
+    isVerifiedSignedIn && user?.email
+      ? sanitizeText(user.email, SCHEMA_LIMITS.emailMax)
+      : rawGuestEmail.length >= 5 && rawGuestEmail.includes('@')
+        ? rawGuestEmail
+        : '';
 
   const subtotalInr = items.reduce((sum, item) => sum + item.unitPriceInr * item.quantity, 0);
   const shippingInr = calculateShipping(subtotalInr);
   const grossTotal = subtotalInr + shippingInr;
   const discountInr =
-    appliedGiftCard && appliedGiftCard.active && appliedGiftCard.balanceInr > 0
+    isVerifiedSignedIn &&
+    appliedGiftCard &&
+    appliedGiftCard.active &&
+    appliedGiftCard.balanceInr > 0
       ? Math.min(grossTotal, appliedGiftCard.balanceInr)
       : 0;
   const totalInr = Math.max(0, grossTotal - discountInr);
@@ -439,8 +450,8 @@ export async function placeCodOrder(params: {
 
   batch.set(orderRef, {
     orderNumber,
-    userId: user.uid,
-    customerEmail: sanitizeText(user.email, SCHEMA_LIMITS.emailMax),
+    userId: orderUserId,
+    customerEmail: resolvedEmail,
     customerName: cleanName,
     phone: cleanPhone,
     addressLine1: cleanLine1,
@@ -457,13 +468,13 @@ export async function placeCodOrder(params: {
     subtotalInr,
     shippingInr,
     discountInr,
-    giftCardCode: appliedGiftCard && discountInr > 0 ? appliedGiftCard.code : '',
+    giftCardCode: isVerifiedSignedIn && appliedGiftCard && discountInr > 0 ? appliedGiftCard.code : '',
     totalInr,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
 
-  if (appliedGiftCard && discountInr > 0) {
+  if (isVerifiedSignedIn && appliedGiftCard && discountInr > 0) {
     batch.update(doc(db, 'giftCards', appliedGiftCard.code), {
       balanceInr: Math.max(0, appliedGiftCard.balanceInr - discountInr),
       updatedAt: serverTimestamp(),
@@ -473,7 +484,7 @@ export async function placeCodOrder(params: {
   for (const item of items) {
     const itemId = cartItemDocId(item.productId, item.variantId);
     batch.set(doc(db, 'orders', orderId, 'items', itemId), {
-      userId: user.uid,
+      userId: orderUserId,
       orderId,
       productId: sanitizeText(item.productId, 64),
       variantId: sanitizeText(item.variantId, 64),
@@ -483,10 +494,12 @@ export async function placeCodOrder(params: {
       quantity: Math.max(1, Math.min(SCHEMA_LIMITS.quantityMax, item.quantity)),
       lineTotalInr: Number(item.unitPriceInr) * item.quantity,
     });
-    batch.delete(doc(db, 'carts', user.uid, 'items', itemId));
+    if (isVerifiedSignedIn && user) {
+      batch.delete(doc(db, 'carts', user.uid, 'items', itemId));
+    }
   }
 
-  if (saveAddress) {
+  if (isVerifiedSignedIn && user && saveAddress && user.email) {
     const userRef = doc(db, 'users', user.uid);
     if (existingProfile) {
       batch.update(userRef, {
@@ -525,8 +538,8 @@ export async function placeCodOrder(params: {
   return {
     id: orderId,
     orderNumber,
-    userId: user.uid,
-    customerEmail: user.email,
+    userId: orderUserId,
+    customerEmail: resolvedEmail,
     customerName: cleanName,
     phone: cleanPhone,
     addressLine1: cleanLine1,
@@ -543,7 +556,7 @@ export async function placeCodOrder(params: {
     subtotalInr,
     shippingInr,
     discountInr,
-    giftCardCode: appliedGiftCard && discountInr > 0 ? appliedGiftCard.code : '',
+    giftCardCode: isVerifiedSignedIn && appliedGiftCard && discountInr > 0 ? appliedGiftCard.code : '',
     totalInr,
     createdAtIso: new Date().toISOString(),
   };

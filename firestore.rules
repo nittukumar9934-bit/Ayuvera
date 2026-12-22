@@ -136,7 +136,7 @@ service cloud.firestore {
         ])
         && data.orderNumber is string && data.orderNumber.size() >= 6 && data.orderNumber.size() <= 32 && data.orderNumber.matches('^AYV-[A-Z0-9\\-]+$')
         && isValidId(data.userId)
-        && isValidEmail(data.customerEmail)
+        && (data.customerEmail == '' || isValidEmail(data.customerEmail))
         && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
         && isValidPhone(data.phone)
         && data.addressLine1 is string && data.addressLine1.size() >= 4 && data.addressLine1.size() <= 200
@@ -169,7 +169,7 @@ service cloud.firestore {
           'productName', 'variantLabel', 'unitPriceInr', 'quantity', 'lineTotalInr'
         ])
         && isValidId(data.userId)
-        && data.userId == request.auth.uid
+        && ((isVerifiedUser() && data.userId == request.auth.uid) || (!isVerifiedUser() && data.userId == 'guest'))
         && isValidId(data.orderId)
         && data.productId is string && data.productId.size() >= 1 && data.productId.size() <= 64 && data.productId.matches('^[a-zA-Z0-9_\\-]+$')
         && data.variantId is string && data.variantId.size() >= 1 && data.variantId.size() <= 64 && data.variantId.matches('^[a-zA-Z0-9_\\-]+$')
@@ -451,11 +451,16 @@ service cloud.firestore {
 
       allow list: if (isVerifiedUser() && resource.data.userId == request.auth.uid) || isAdmin();
 
-      allow create: if isVerifiedUser()
-        && isValidId(orderId)
+      allow create: if isValidId(orderId)
         && isValidOrder(incoming())
-        && incoming().userId == request.auth.uid
-        && incoming().customerEmail == request.auth.token.email
+        && (
+          (isVerifiedUser()
+            && incoming().userId == request.auth.uid
+            && incoming().customerEmail == request.auth.token.email)
+          || (!isVerifiedUser()
+            && incoming().userId == 'guest'
+            && (!('discountInr' in incoming()) || incoming().discountInr == 0))
+        )
         && incoming().paymentMethod == 'COD'
         && incoming().paymentStatus == 'pending_cod'
         && incoming().orderStatus == 'confirmed'
@@ -493,13 +498,19 @@ service cloud.firestore {
 
         allow list: if (isVerifiedUser() && resource.data.userId == request.auth.uid) || isAdmin();
 
-        allow create: if isVerifiedUser()
-          && isValidId(orderId)
+        allow create: if isValidId(orderId)
           && isValidId(itemId)
           && isValidOrderItem(incoming())
           && incoming().orderId == orderId
           && existsAfter(/databases/$(database)/documents/orders/$(orderId))
-          && getAfter(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid;
+          && (
+            (isVerifiedUser()
+              && incoming().userId == request.auth.uid
+              && getAfter(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid)
+            || (!isVerifiedUser()
+              && incoming().userId == 'guest'
+              && getAfter(/databases/$(database)/documents/orders/$(orderId)).data.userId == 'guest')
+          );
 
         allow update: if false;
         allow delete: if isAdmin() && isValidId(orderId) && isValidId(itemId);

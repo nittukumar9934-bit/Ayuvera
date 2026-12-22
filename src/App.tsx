@@ -12,6 +12,7 @@ import { PopupAnnouncement } from './components/PopupAnnouncement';
 import { ProductCard } from './components/ProductCard';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { ProductImage } from './components/ProductImage';
+import { ProductLandingPage } from './components/ProductLandingPage';
 import {
   AboutPage,
   ContactPage,
@@ -76,26 +77,31 @@ const FAQS = [
   },
 ];
 
-function segmentToRoute(segment: string): RouteKey {
-  const clean = segment.replace(/^\/+|\/+$/g, '').toLowerCase();
-  if (clean === 'about') return 'about';
-  if (clean === 'contact') return 'contact';
-  if (clean === 'privacy-policy' || clean === 'privacy') return 'privacy';
-  if (clean === 'cookies' || clean === 'cookie-policy') return 'cookies';
-  if (clean === 'gift-cards' || clean === 'gifts') return 'gift-cards';
-  if (clean === 'admin') return 'admin';
-  return 'home';
+function segmentToRouteState(segment: string): { route: RouteKey; productSlug: string | null } {
+  const clean = segment.replace(/^\/+|\/+$/g, '');
+  const lower = clean.toLowerCase();
+  if (lower.startsWith('product/')) {
+    const slug = clean.slice('product/'.length).replace(/\/+$/g, '').toLowerCase();
+    if (slug) return { route: 'product', productSlug: slug };
+  }
+  if (lower === 'about') return { route: 'about', productSlug: null };
+  if (lower === 'contact') return { route: 'contact', productSlug: null };
+  if (lower === 'privacy-policy' || lower === 'privacy') return { route: 'privacy', productSlug: null };
+  if (lower === 'cookies' || lower === 'cookie-policy') return { route: 'cookies', productSlug: null };
+  if (lower === 'gift-cards' || lower === 'gifts') return { route: 'gift-cards', productSlug: null };
+  if (lower === 'admin') return { route: 'admin', productSlug: null };
+  return { route: 'home', productSlug: null };
 }
 
-function parseLocationRoute(): RouteKey {
+function parseLocationState(): { route: RouteKey; productSlug: string | null } {
   // Support legacy #/route links without hijacking in-page anchors like #collection
   if (window.location.hash.startsWith('#/')) {
-    return segmentToRoute(window.location.hash.slice(2));
+    return segmentToRouteState(window.location.hash.slice(2));
   }
-  return segmentToRoute(window.location.pathname);
+  return segmentToRouteState(window.location.pathname);
 }
 
-function routeToPath(route: RouteKey): string {
+function routeToPath(route: RouteKey, productSlug?: string | null): string {
   switch (route) {
     case 'about':
       return '/about';
@@ -107,6 +113,8 @@ function routeToPath(route: RouteKey): string {
       return '/cookies';
     case 'gift-cards':
       return '/gift-cards';
+    case 'product':
+      return productSlug ? `/product/${productSlug}` : '/';
     case 'admin':
       return '/admin';
     default:
@@ -126,7 +134,9 @@ function readGuestCart(): CartItem[] {
 }
 
 function StorefrontApp() {
-  const [route, setRoute] = useState<RouteKey>(() => parseLocationRoute());
+  const [initialLocation] = useState(() => parseLocationState());
+  const [route, setRoute] = useState<RouteKey>(initialLocation.route);
+  const [activeProductSlug, setActiveProductSlug] = useState<string | null>(initialLocation.productSlug);
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -154,12 +164,46 @@ function StorefrontApp() {
   const [previewPopupConfig, setPreviewPopupConfig] = useState<PopupConfig | null>(null);
   const [forceCookieBanner, setForceCookieBanner] = useState(false);
 
+  const activeLandingProduct = useMemo(() => {
+    if (route !== 'product' || !activeProductSlug) return null;
+    return (
+      liveProducts.find(
+        (p) => (p.slug || p.id).toLowerCase() === activeProductSlug || p.id.toLowerCase() === activeProductSlug
+      ) || null
+    );
+  }, [route, activeProductSlug, liveProducts]);
+
+  const productSeo = useMemo(() => {
+    if (!activeLandingProduct) return null;
+    const plainDesc = (activeLandingProduct.subtitle || activeLandingProduct.description)
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return {
+      title: activeLandingProduct.name,
+      description: plainDesc,
+      slug: activeLandingProduct.slug || activeLandingProduct.id,
+    };
+  }, [activeLandingProduct]);
+
   // Sync dynamic SEO meta title, description, canonical, and OpenGraph per page
-  usePageSeo(route, seoConfig);
+  usePageSeo(route, seoConfig, productSeo);
 
   const navigate = useCallback((next: RouteKey) => {
     setRoute(next);
+    if (next !== 'product') setActiveProductSlug(null);
     const nextPath = routeToPath(next);
+    if (window.location.pathname !== nextPath || window.location.hash) {
+      window.history.pushState(null, '', nextPath);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const navigateToProduct = useCallback((slug: string) => {
+    const cleanSlug = slug.trim().toLowerCase();
+    setRoute('product');
+    setActiveProductSlug(cleanSlug);
+    const nextPath = routeToPath('product', cleanSlug);
     if (window.location.pathname !== nextPath || window.location.hash) {
       window.history.pushState(null, '', nextPath);
     }
@@ -169,11 +213,16 @@ function StorefrontApp() {
   useEffect(() => {
     // Clean up legacy #/route URLs in-place on first load
     if (window.location.hash.startsWith('#/')) {
-      const legacyRoute = segmentToRoute(window.location.hash.slice(2));
-      window.history.replaceState(null, '', routeToPath(legacyRoute));
-      setRoute(legacyRoute);
+      const legacy = segmentToRouteState(window.location.hash.slice(2));
+      window.history.replaceState(null, '', routeToPath(legacy.route, legacy.productSlug));
+      setRoute(legacy.route);
+      setActiveProductSlug(legacy.productSlug);
     }
-    const onPopState = () => setRoute(parseLocationRoute());
+    const onPopState = () => {
+      const next = parseLocationState();
+      setRoute(next.route);
+      setActiveProductSlug(next.productSlug);
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
@@ -422,6 +471,15 @@ function StorefrontApp() {
           />
         )}
 
+        {route === 'product' && (
+          <ProductLandingPage
+            product={activeLandingProduct}
+            onBack={navigate}
+            onAddToCart={handleAddToCart}
+            onBuyNowCod={handleBuyNowCod}
+          />
+        )}
+
         {route === 'admin' && (
           <AdminDashboard
             user={user}
@@ -429,6 +487,7 @@ function StorefrontApp() {
             popupConfig={popupConfig}
             pagesConfig={pagesConfig}
             onNavigate={navigate}
+            onOpenProductPage={navigateToProduct}
             onStoreDataChanged={loadStoreConfig}
             onPreviewPopup={(cfg) => {
               setPreviewPopupConfig(cfg);
@@ -852,6 +911,7 @@ function StorefrontApp() {
         onClose={() => setSelectedProduct(null)}
         onAddToCart={handleAddToCart}
         onBuyNowCod={handleBuyNowCod}
+        onOpenFullPage={navigateToProduct}
       />
 
       <CartDrawer

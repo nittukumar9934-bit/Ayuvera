@@ -83,9 +83,26 @@ export function getRouteSeo(route: RouteKey, seo: SeoConfig): { title: string; d
   }
 }
 
-export function usePageSeo(route: RouteKey, seo: SeoConfig): void {
+export function usePageSeo(
+  route: RouteKey,
+  seo: SeoConfig,
+  productSeo?: { title: string; description: string; slug: string } | null
+): void {
   useEffect(() => {
-    const { title, description, path } = getRouteSeo(route, seo);
+    const base = getRouteSeo(route, seo);
+    const title =
+      route === 'product' && productSeo
+        ? `${productSeo.title} – Ayuvera Natural`
+        : base.title;
+    const description =
+      route === 'product' && productSeo
+        ? productSeo.description.slice(0, 160)
+        : base.description;
+    const path =
+      route === 'product' && productSeo
+        ? `/product/${productSeo.slug}`
+        : base.path;
+
     document.title = title;
     setMetaTag('meta[name="description"]', 'name', 'description', description);
     setMetaTag('meta[property="og:title"]', 'property', 'og:title', title);
@@ -95,5 +112,5 @@ export function usePageSeo(route: RouteKey, seo: SeoConfig): void {
     const canonicalUrl = `${window.location.origin}${path}`;
     setMetaTag('meta[property="og:url"]', 'property', 'og:url', canonicalUrl);
     setCanonical(canonicalUrl);
-  }, [route, seo.metaTitle, seo.metaDescription]);
+  }, [route, seo.metaTitle, seo.metaDescription, productSeo?.title, productSeo?.description, productSeo?.slug]);
 }

@@ -1,8 +1,9 @@
-import { Banknote, Minus, Plus, ShieldCheck, Star, Truck, X } from 'lucide-react';
+import { Banknote, ExternalLink, Minus, Plus, ShieldCheck, Star, Truck, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { FREE_SHIPPING_THRESHOLD_INR, formatInr } from '../data/products';
 import { Product, ProductVariant } from '../types/store';
 import { ProductImage } from './ProductImage';
+import { RichDescription } from './RichText';
 
 interface ProductDetailModalProps {
   product: Product | null;
@@ -10,6 +11,7 @@ interface ProductDetailModalProps {
   onClose: () => void;
   onAddToCart: (product: Product, variant: ProductVariant, quantity: number) => void;
   onBuyNowCod: (product: Product, variant: ProductVariant, quantity: number) => void;
+  onOpenFullPage?: (slug: string) => void;
 }
 
 export function ProductDetailModal({
@@ -18,6 +20,7 @@ export function ProductDetailModal({
   onClose,
   onAddToCart,
   onBuyNowCod,
+  onOpenFullPage,
 }: ProductDetailModalProps) {
   const [variantId, setVariantId] = useState<string>('');
   const [quantity, setQuantity] = useState(1);
@@ -220,20 +223,38 @@ export function ProductDetailModal({
         </div>
 
         {/* Formulation Details */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-6 md:p-8 border-t border-[#E2DFD6] bg-white">
-          <div>
-            <h3 className="text-sm font-semibold text-[#1A211D] mb-2">About the Formulation</h3>
-            <p className="text-sm text-[#56605A] leading-relaxed">{product.description}</p>
+        <div className="p-6 md:p-8 border-t border-[#E2DFD6] bg-white space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E2DFD6]">
+            <h3 className="text-sm font-semibold text-[#1A211D]">About the Formulation</h3>
+            {onOpenFullPage && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenFullPage(product.slug || product.id);
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1B3B2F] hover:underline cursor-pointer"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Open Full Product Page</span>
+              </button>
+            )}
           </div>
-          <div>
-            <h3 className="text-sm font-semibold text-[#1A211D] mb-2">Key Herbs</h3>
-            <p className="text-sm text-[#56605A] leading-relaxed">
-              {product.keyHerbs.join(' · ')}
-            </p>
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-[#1A211D] mb-2">How to Use</h3>
-            <p className="text-sm text-[#56605A] leading-relaxed">{product.howToUse}</p>
+          <RichDescription
+            content={product.description}
+            className="text-sm text-[#56605A] leading-relaxed"
+          />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-[#E2DFD6]">
+            <div>
+              <h3 className="text-sm font-semibold text-[#1A211D] mb-2">Key Herbs</h3>
+              <p className="text-sm text-[#56605A] leading-relaxed">
+                {product.keyHerbs.join(' · ')}
+              </p>
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-[#1A211D] mb-2">How to Use</h3>
+              <p className="text-sm text-[#56605A] leading-relaxed">{product.howToUse}</p>
+            </div>
           </div>
         </div>
       </div>

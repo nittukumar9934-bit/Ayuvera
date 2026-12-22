@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Check,
   Copy,
+  ExternalLink,
   Eye,
   FileText,
   Gift,
@@ -23,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ImageUploadField } from './ImageUploadField';
+import { RichTextEditor } from './RichText';
 import {
   BUNDLED_IMAGE_PRESETS,
   DEFAULT_PAGES_CONTENT,
@@ -90,6 +92,7 @@ interface AdminDashboardProps {
   popupConfig: PopupConfig;
   pagesConfig: PagesContentConfig;
   onNavigate: (route: RouteKey) => void;
+  onOpenProductPage?: (slug: string) => void;
   onStoreDataChanged: () => void;
   onPreviewPopup: (config: PopupConfig) => void;
 }
@@ -120,6 +123,7 @@ export function AdminDashboard({
   popupConfig,
   pagesConfig,
   onNavigate,
+  onOpenProductPage,
   onStoreDataChanged,
   onPreviewPopup,
 }: AdminDashboardProps) {
@@ -153,6 +157,7 @@ export function AdminDashboard({
   const [isNewProduct, setIsNewProduct] = useState(false);
   const [herbsText, setHerbsText] = useState('');
   const [confirmDeleteProductId, setConfirmDeleteProductId] = useState<string | null>(null);
+  const [copiedSlugId, setCopiedSlugId] = useState<string | null>(null);
 
   // Orders filter & details
   const [orderStatusFilter, setOrderStatusFilter] = useState<OrderStatus | 'all'>('all');
@@ -904,7 +909,14 @@ export function AdminDashboard({
                     type="text"
                     required
                     value={editingProduct.name}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
+                    onChange={(e) => {
+                      const nextName = e.target.value;
+                      setEditingProduct({
+                        ...editingProduct,
+                        name: nextName,
+                        slug: isNewProduct ? slugifyProductId(nextName) : editingProduct.slug,
+                      });
+                    }}
                     className="w-full h-10 px-3 text-sm bg-[#FAF9F6] border border-[#E2DFD6]"
                   />
                 </div>
@@ -979,15 +991,58 @@ export function AdminDashboard({
                 onError={(msg) => flash('err', msg)}
               />
 
-              <div>
-                <label className="block text-xs text-[#56605A] mb-1">Description</label>
-                <textarea
-                  rows={3}
-                  value={editingProduct.description}
-                  onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })}
-                  className="w-full p-3 text-sm bg-[#FAF9F6] border border-[#E2DFD6]"
-                />
+              <div className="bg-[#FAF9F6] border border-[#E2DFD6] p-3.5 space-y-1.5">
+                <label className="block text-xs font-medium text-[#1A211D]">
+                  Individual Product Ad Page Link (URL Slug)
+                </label>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                  <div className="flex-1 flex items-center bg-white border border-[#E2DFD6] h-9 overflow-hidden">
+                    <span className="px-2.5 text-xs text-[#56605A] bg-[#F2F0EA] h-full inline-flex items-center border-r border-[#E2DFD6] shrink-0">
+                      /product/
+                    </span>
+                    <input
+                      type="text"
+                      value={editingProduct.slug}
+                      onChange={(e) =>
+                        setEditingProduct({
+                          ...editingProduct,
+                          slug: e.target.value
+                            .toLowerCase()
+                            .replace(/[^a-z0-9-]+/g, '-')
+                            .replace(/^-+/, ''),
+                        })
+                      }
+                      placeholder="kesh-veda-oil"
+                      className="flex-1 min-w-0 h-full px-2.5 font-mono text-xs bg-white focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const slug = editingProduct.slug || slugifyProductId(editingProduct.name || 'product');
+                      const url = `${window.location.origin}/product/${slug}`;
+                      await navigator.clipboard.writeText(url).catch(() => {});
+                      flash('ok', `Copied ad link: /product/${slug}`);
+                    }}
+                    className="h-9 px-3 border border-[#E2DFD6] bg-white text-xs font-medium text-[#1B3B2F] hover:bg-[#EBF0ED] inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy Link</span>
+                  </button>
+                </div>
+                <p className="text-[11px] text-[#56605A]">
+                  Use this dedicated link in Facebook, Instagram, or Google ads—it opens straight to this product’s description and Cash on Delivery button.
+                </p>
               </div>
+
+              <RichTextEditor
+                label="Product & Advertisement Description"
+                value={editingProduct.description}
+                onChange={(nextDesc) =>
+                  setEditingProduct({ ...editingProduct, description: nextDesc })
+                }
+                maxLength={8000}
+              />
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -1141,7 +1196,12 @@ export function AdminDashboard({
                     const allOut = inStockCount === 0;
                     return (
                       <tr key={p.id}>
-                        <td className="py-3 px-4 font-medium text-[#1A211D]">{p.name}</td>
+                        <td className="py-3 px-4">
+                          <div className="font-medium text-[#1A211D]">{p.name}</div>
+                          <div className="font-mono text-[11px] text-[#56605A]">
+                            /product/{p.slug || p.id}
+                          </div>
+                        </td>
                         <td className="py-3 px-4 text-xs text-[#56605A]">{p.categoryLabel}</td>
                         <td className="py-3 px-4 tabular-nums">
                           {formatInr(p.variants[0]?.priceInr || 0)}
@@ -1175,6 +1235,42 @@ export function AdminDashboard({
                             </div>
                           ) : (
                             <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const url = `${window.location.origin}/product/${p.slug || p.id}`;
+                                  await navigator.clipboard.writeText(url).catch(() => {});
+                                  setCopiedSlugId(p.id);
+                                  flash('ok', `Copied ad link for ${p.name}`);
+                                  window.setTimeout(() => setCopiedSlugId(null), 1500);
+                                }}
+                                aria-label={`Copy ad link for ${p.name}`}
+                                title="Copy individual product ad link"
+                                className="px-2 py-1.5 text-xs border border-[#E2DFD6] bg-white text-[#1B3B2F] hover:bg-[#EBF0ED] inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                {copiedSlugId === p.id ? (
+                                  <>
+                                    <Check className="w-3.5 h-3.5" />
+                                    <span>Copied</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="w-3.5 h-3.5" />
+                                    <span>Ad Link</span>
+                                  </>
+                                )}
+                              </button>
+                              {onOpenProductPage && (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenProductPage(p.slug || p.id)}
+                                  aria-label={`Open page for ${p.name}`}
+                                  title="Open individual product page"
+                                  className="p-1.5 text-[#56605A] hover:text-[#1B3B2F] cursor-pointer"
+                                >
+                                  <ExternalLink className="w-4 h-4" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 disabled={busy}

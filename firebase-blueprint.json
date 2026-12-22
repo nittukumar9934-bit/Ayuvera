@@ -103,7 +103,7 @@
         "imageUrl": { "type": "string", "maxLength": 500 },
         "imagePosition": { "type": "string", "maxLength": 40 },
         "shortNote": { "type": "string", "maxLength": 120 },
-        "description": { "type": "string", "maxLength": 1600 },
+        "description": { "type": "string", "maxLength": 8000 },
         "keyHerbs": { "type": "array", "description": "Bounded up to 15 herb strings." },
         "howToUse": { "type": "string", "maxLength": 800 },
         "originNote": { "type": "string", "maxLength": 200 },

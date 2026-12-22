@@ -681,7 +681,7 @@ export async function adminSaveProduct(product: Product): Promise<void> {
       imageUrl: sanitizeText(product.imageUrl, 500),
       imagePosition: sanitizeText(product.imagePosition || 'center center', 40),
       shortNote: sanitizeText(product.shortNote, 120),
-      description: product.description.trim().slice(0, 1600),
+      description: product.description.trim().slice(0, 8000),
       keyHerbs: product.keyHerbs.map((h) => sanitizeText(h, 60)).filter(Boolean).slice(0, 15),
       howToUse: product.howToUse.trim().slice(0, 800),
       originNote: sanitizeText(product.originNote, 200),

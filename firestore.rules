@@ -199,7 +199,7 @@ service cloud.firestore {
         && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 500
         && (!('imagePosition' in data) || (data.imagePosition is string && data.imagePosition.size() <= 40))
         && data.shortNote is string && data.shortNote.size() <= 120
-        && data.description is string && data.description.size() <= 1600
+        && data.description is string && data.description.size() <= 8000
         && data.keyHerbs is list && data.keyHerbs.size() <= 15 && (data.keyHerbs.size() == 0 || data.keyHerbs[0] is string)
         && data.howToUse is string && data.howToUse.size() <= 800
         && data.originNote is string && data.originNote.size() <= 200

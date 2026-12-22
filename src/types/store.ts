@@ -5,6 +5,7 @@ export type RouteKey =
   | 'privacy'
   | 'cookies'
   | 'gift-cards'
+  | 'product'
   | 'admin';
 
 export type ProductCategory = 'all' | 'oils' | 'cleansers' | 'supplements' | 'combos' | 'gifts';

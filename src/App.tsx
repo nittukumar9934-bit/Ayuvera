@@ -1,5 +1,5 @@
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { ArrowRight, Banknote, ChevronDown, Leaf, ShieldCheck, Truck } from 'lucide-react';
+import { ArrowRight, Banknote, ChevronDown, Leaf, ShieldCheck, Star, Truck, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminDashboard } from './components/AdminDashboard';
 import { CartDrawer } from './components/CartDrawer';
@@ -34,7 +34,9 @@ import {
 import { auth } from './lib/firebase';
 import { DEFAULT_SEO, usePageSeo } from './lib/seo';
 import {
+  checkIsAdmin,
   fetchPagesContentConfig,
+  fetchRecentReviews,
   fetchSitePopupConfig,
   fetchSiteSeoConfig,
   fetchStoreProducts,
@@ -49,6 +51,7 @@ import {
   PopupConfig,
   Product,
   ProductCategory,
+  ProductReviewRecord,
   ProductVariant,
   RouteKey,
   SeoConfig,
@@ -139,9 +142,12 @@ function StorefrontApp() {
   const [activeProductSlug, setActiveProductSlug] = useState<string | null>(initialLocation.productSlug);
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
 
   const [liveProducts, setLiveProducts] = useState<Product[]>(PRODUCTS);
+  const [recentReviews, setRecentReviews] = useState<ProductReviewRecord[]>([]);
+  const [reviewLightboxPhoto, setReviewLightboxPhoto] = useState<{ src: string; alt: string } | null>(null);
   const [seoConfig, setSeoConfig] = useState<SeoConfig>(DEFAULT_SEO);
   const [popupConfig, setPopupConfig] = useState<PopupConfig>(DEFAULT_POPUP_CONFIG);
   const [pagesConfig, setPagesConfig] = useState<PagesContentConfig>(DEFAULT_PAGES_CONTENT);
@@ -235,17 +241,19 @@ function StorefrontApp() {
   }, []);
 
   const loadStoreConfig = useCallback(async () => {
-    const [prods, seo, popup, pages] = await Promise.all([
+    const [prods, seo, popup, pages, reviews] = await Promise.all([
       fetchStoreProducts(),
       fetchSiteSeoConfig(),
       fetchSitePopupConfig(),
       fetchPagesContentConfig(),
+      fetchRecentReviews(6),
     ]);
     if (prods.length > 0) setLiveProducts(prods);
     else setLiveProducts(PRODUCTS);
     setSeoConfig(seo);
     setPopupConfig(popup);
     setPagesConfig(pages);
+    setRecentReviews(reviews);
   }, []);
 
   useEffect(() => {
@@ -272,9 +280,14 @@ function StorefrontApp() {
       setAuthReady(true);
 
       if (!nextUser) {
+        setIsAdmin(false);
         setProfile(null);
         return;
       }
+
+      checkIsAdmin(nextUser)
+        .then((ok) => setIsAdmin(ok))
+        .catch(() => setIsAdmin(false));
 
       try {
         const [loadedProfile, mergedCart] = await Promise.all([
@@ -474,6 +487,8 @@ function StorefrontApp() {
         {route === 'product' && (
           <ProductLandingPage
             product={activeLandingProduct}
+            user={user}
+            isAdmin={isAdmin}
             onBack={navigate}
             onAddToCart={handleAddToCart}
             onBuyNowCod={handleBuyNowCod}
@@ -695,20 +710,84 @@ function StorefrontApp() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-8 pb-16 border-b border-[#E2DFD6]">
-                {CUSTOMER_REVIEWS.map((review) => (
-                  <blockquote key={review.id} className="flex flex-col">
-                    <p className="text-sm sm:text-base text-[#1A211D] leading-relaxed mb-5">
-                      “{review.quote}”
-                    </p>
-                    <footer className="mt-auto text-xs text-[#56605A] space-y-0.5">
-                      <div className="font-medium text-[#1A211D]">
-                        {review.author} · {review.city}
+                {recentReviews.length > 0 &&
+                  recentReviews.map((review) => (
+                    <blockquote
+                      key={review.id}
+                      className="flex flex-col bg-white border border-[#E2DFD6] p-6"
+                    >
+                      <div className="flex items-center gap-0.5 mb-3">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <Star
+                            key={star}
+                            className={`w-3.5 h-3.5 ${
+                              star <= review.rating
+                                ? 'fill-[#8A6D3B] text-[#8A6D3B]'
+                                : 'text-[#D6D2C7]'
+                            }`}
+                          />
+                        ))}
                       </div>
-                      <div>{review.productName}</div>
-                      <div>{review.outcome}</div>
-                    </footer>
-                  </blockquote>
-                ))}
+                      <p className="text-sm sm:text-base text-[#1A211D] leading-relaxed mb-4 line-clamp-5">
+                        “{review.comment}”
+                      </p>
+                      {review.photoDataUrl && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReviewLightboxPhoto({
+                              src: review.photoDataUrl,
+                              alt: `Review photo by ${review.authorName}`,
+                            })
+                          }
+                          className="mb-4 self-start border border-[#E2DFD6] bg-[#F2F0EA] overflow-hidden hover:border-[#1B3B2F] transition-colors cursor-pointer"
+                        >
+                          <img
+                            src={review.photoDataUrl}
+                            alt={`Review photo by ${review.authorName}`}
+                            className="w-24 h-24 object-cover block"
+                          />
+                        </button>
+                      )}
+                      <footer className="mt-auto text-xs text-[#56605A] space-y-1 pt-3 border-t border-[#E2DFD6]/70">
+                        <div className="font-medium text-[#1A211D]">{review.authorName}</div>
+                        <button
+                          type="button"
+                          onClick={() => navigateToProduct(review.productSlug || review.productId)}
+                          className="text-[#1B3B2F] hover:underline cursor-pointer text-left"
+                        >
+                          {review.productName}
+                        </button>
+                      </footer>
+                    </blockquote>
+                  ))}
+
+                {recentReviews.length < 3 &&
+                  CUSTOMER_REVIEWS.slice(0, 3 - recentReviews.length).map((review) => (
+                    <blockquote
+                      key={review.id}
+                      className="flex flex-col bg-white border border-[#E2DFD6] p-6"
+                    >
+                      <div className="flex items-center gap-0.5 mb-3">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <Star
+                            key={star}
+                            className="w-3.5 h-3.5 fill-[#8A6D3B] text-[#8A6D3B]"
+                          />
+                        ))}
+                      </div>
+                      <p className="text-sm sm:text-base text-[#1A211D] leading-relaxed mb-5">
+                        “{review.quote}”
+                      </p>
+                      <footer className="mt-auto text-xs text-[#56605A] space-y-0.5 pt-3 border-t border-[#E2DFD6]/70">
+                        <div className="font-medium text-[#1A211D]">
+                          {review.author} · {review.city}
+                        </div>
+                        <div>{review.productName}</div>
+                        <div>{review.outcome}</div>
+                      </footer>
+                    </blockquote>
+                  ))}
               </div>
 
               <div className="pt-16 grid grid-cols-1 lg:grid-cols-12 gap-10">
@@ -966,6 +1045,30 @@ function StorefrontApp() {
         forceShow={forceCookieBanner}
         onDismiss={() => setForceCookieBanner(false)}
       />
+
+      {reviewLightboxPhoto && (
+        <div
+          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 sm:p-8"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setReviewLightboxPhoto(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setReviewLightboxPhoto(null)}
+            aria-label="Close review photo"
+            className="absolute top-4 right-4 w-10 h-10 bg-white/95 text-[#1A211D] flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <img
+            src={reviewLightboxPhoto.src}
+            alt={reviewLightboxPhoto.alt}
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[82vh] object-contain bg-white"
+          />
+        </div>
+      )}
 
       {toast && (
         <div

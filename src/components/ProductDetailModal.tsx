@@ -1,8 +1,8 @@
 import { Banknote, ExternalLink, Minus, Plus, ShieldCheck, Star, Truck, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FREE_SHIPPING_THRESHOLD_INR, formatInr } from '../data/products';
 import { Product, ProductVariant } from '../types/store';
-import { ProductImage } from './ProductImage';
+import { ProductImageSlider } from './ProductImageSlider';
 import { RichDescription } from './RichText';
 
 interface ProductDetailModalProps {
@@ -41,6 +41,11 @@ export function ProductDetailModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [product, onClose]);
 
+  const sliderImages = useMemo(
+    () => (product ? [product.imageUrl, ...(product.galleryImages || [])] : []),
+    [product]
+  );
+
   if (!product) return null;
 
   const selectedVariant =
@@ -70,14 +75,17 @@ export function ProductDetailModal({
         </button>
 
         <div className="grid grid-cols-1 md:grid-cols-2 items-stretch">
-          {/* Image */}
-          <div className="bg-[#F2F0EA] aspect-[4/3] md:aspect-auto md:min-h-[460px]">
-            <ProductImage
-              src={product.imageUrl}
+          {/* Image Slider */}
+          <div className="p-4 bg-[#FAF9F6] flex flex-col justify-center">
+            <ProductImageSlider
+              images={sliderImages}
               alt={product.name}
-              title={product.name}
               objectPosition={product.imagePosition}
-              className="w-full h-full object-cover"
+              badge={isOutOfStock ? 'Out of Stock' : product.tag}
+              badgeTone={isOutOfStock ? 'danger' : 'default'}
+              intervalMs={5000}
+              aspectClassName="aspect-[4/3] md:aspect-square"
+              showThumbnails
             />
           </div>
 
@@ -253,7 +261,10 @@ export function ProductDetailModal({
             </div>
             <div>
               <h3 className="text-sm font-semibold text-[#1A211D] mb-2">How to Use</h3>
-              <p className="text-sm text-[#56605A] leading-relaxed">{product.howToUse}</p>
+              <RichDescription
+                content={product.howToUse}
+                className="text-sm text-[#56605A] leading-relaxed"
+              />
             </div>
           </div>
         </div>

@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ImageUploadField } from './ImageUploadField';
+import { ProductImage } from './ProductImage';
 import { RichTextEditor } from './RichText';
 import {
   BUNDLED_IMAGE_PRESETS,
@@ -114,6 +115,7 @@ const EMPTY_PRODUCT: Product = {
   rating: 4.8,
   reviewCount: 0,
   tag: '',
+  galleryImages: [],
   variants: [{ id: 'standard', label: '100 ml Bottle', priceInr: 299, mrpInr: 499, inStock: true }],
 };
 
@@ -158,6 +160,9 @@ export function AdminDashboard({
   const [herbsText, setHerbsText] = useState('');
   const [confirmDeleteProductId, setConfirmDeleteProductId] = useState<string | null>(null);
   const [copiedSlugId, setCopiedSlugId] = useState<string | null>(null);
+  const [galleryUploading, setGalleryUploading] = useState(false);
+  const [newGalleryUrl, setNewGalleryUrl] = useState('');
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
 
   // Orders filter & details
   const [orderStatusFilter, setOrderStatusFilter] = useState<OrderStatus | 'all'>('all');
@@ -359,17 +364,58 @@ export function AdminDashboard({
 
   const openNewProduct = () => {
     setIsNewProduct(true);
-    setEditingProduct({ ...EMPTY_PRODUCT, id: '' });
+    setEditingProduct({ ...EMPTY_PRODUCT, id: '', galleryImages: [] });
     setHerbsText('Bhringraj, Amla');
+    setNewGalleryUrl('');
   };
 
   const openEditProduct = (product: Product) => {
     setIsNewProduct(false);
     setEditingProduct({
       ...product,
+      galleryImages: [...(product.galleryImages || [])],
       variants: product.variants.map((v) => ({ ...v })),
     });
     setHerbsText(product.keyHerbs.join(', '));
+    setNewGalleryUrl('');
+  };
+
+  const handleUploadGalleryFiles = async (fileList: FileList | null) => {
+    if (!fileList || !editingProduct) return;
+    const current = editingProduct.galleryImages || [];
+    const remaining = 7 - current.length;
+    if (remaining <= 0) {
+      flash('err', 'Maximum 7 additional gallery images allowed per product.');
+      return;
+    }
+    const files = Array.from(fileList).slice(0, remaining);
+    setGalleryUploading(true);
+    try {
+      const uploadedUrls: string[] = [];
+      for (const file of files) {
+        const asset = await adminUploadMediaAsset({
+          file,
+          uploadedByEmail: user.email || BOOTSTRAPPED_ADMIN_EMAIL,
+          maxDimension: 1000,
+        });
+        setMediaAssets((prev) => [asset, ...prev.filter((m) => m.id !== asset.id)]);
+        uploadedUrls.push(toMediaUrl(asset.id));
+      }
+      setEditingProduct((prev) =>
+        prev
+          ? {
+              ...prev,
+              galleryImages: [...(prev.galleryImages || []), ...uploadedUrls].slice(0, 7),
+            }
+          : prev
+      );
+      flash('ok', `Added ${uploadedUrls.length} gallery image${uploadedUrls.length > 1 ? 's' : ''}.`);
+    } catch (err) {
+      flash('err', err instanceof Error ? err.message : 'Failed to upload gallery image.');
+    } finally {
+      setGalleryUploading(false);
+      if (galleryInputRef.current) galleryInputRef.current.value = '';
+    }
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
@@ -991,6 +1037,108 @@ export function AdminDashboard({
                 onError={(msg) => flash('err', msg)}
               />
 
+              {/* Additional Gallery Images for 5s Slider */}
+              <div className="bg-[#FAF9F6] border border-[#E2DFD6] p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="block text-xs font-medium text-[#1A211D]">
+                      Additional Gallery Images (5s Auto-Slider)
+                    </span>
+                    <span className="text-[11px] text-[#56605A]">
+                      Add up to 7 extra photos — customers see all images with thumbnails and a 5-second slider.
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      ref={galleryInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/*"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => handleUploadGalleryFiles(e.target.files)}
+                    />
+                    <button
+                      type="button"
+                      disabled={galleryUploading || (editingProduct.galleryImages?.length || 0) >= 7}
+                      onClick={() => galleryInputRef.current?.click()}
+                      className="h-8 px-3 border border-[#1B3B2F] bg-white text-xs font-medium text-[#1B3B2F] hover:bg-[#EBF0ED] disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {galleryUploading ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <ImagePlus className="w-3.5 h-3.5" />
+                      )}
+                      <span>{galleryUploading ? 'Uploading…' : 'Upload Photos'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {(editingProduct.galleryImages || []).length > 0 && (
+                  <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-7 gap-2">
+                    {(editingProduct.galleryImages || []).map((imgUrl, idx) => (
+                      <div
+                        key={`${imgUrl}-${idx}`}
+                        className="relative group border border-[#E2DFD6] bg-white overflow-hidden"
+                      >
+                        <div className="aspect-square bg-[#F2F0EA]">
+                          <ProductImage
+                            src={imgUrl}
+                            alt={`Gallery image ${idx + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditingProduct({
+                              ...editingProduct,
+                              galleryImages: (editingProduct.galleryImages || []).filter(
+                                (_, i) => i !== idx
+                              ),
+                            })
+                          }
+                          aria-label={`Remove gallery image ${idx + 1}`}
+                          className="absolute top-1 right-1 w-6 h-6 bg-[#182B23]/85 text-white flex items-center justify-center hover:bg-[#7F1D1D] cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {(editingProduct.galleryImages?.length || 0) < 7 && (
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={newGalleryUrl}
+                      onChange={(e) => setNewGalleryUrl(e.target.value)}
+                      placeholder="Paste image URL or media:// ID"
+                      className="flex-1 h-9 px-2.5 text-xs bg-white border border-[#E2DFD6]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const trimmed = newGalleryUrl.trim();
+                        if (!trimmed) return;
+                        setEditingProduct({
+                          ...editingProduct,
+                          galleryImages: [...(editingProduct.galleryImages || []), trimmed].slice(
+                            0,
+                            7
+                          ),
+                        });
+                        setNewGalleryUrl('');
+                      }}
+                      className="h-9 px-3 border border-[#E2DFD6] bg-white text-xs font-medium text-[#1A211D] hover:bg-[#F2F0EA] inline-flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add URL</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
               <div className="bg-[#FAF9F6] border border-[#E2DFD6] p-3.5 space-y-1.5">
                 <label className="block text-xs font-medium text-[#1A211D]">
                   Individual Product Ad Page Link (URL Slug)
@@ -1044,26 +1192,25 @@ export function AdminDashboard({
                 maxLength={8000}
               />
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs text-[#56605A] mb-1">Key Herbs (comma-separated)</label>
-                  <input
-                    type="text"
-                    value={herbsText}
-                    onChange={(e) => setHerbsText(e.target.value)}
-                    className="w-full h-10 px-3 text-sm bg-[#FAF9F6] border border-[#E2DFD6]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-[#56605A] mb-1">How to Use</label>
-                  <input
-                    type="text"
-                    value={editingProduct.howToUse}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, howToUse: e.target.value })}
-                    className="w-full h-10 px-3 text-sm bg-[#FAF9F6] border border-[#E2DFD6]"
-                  />
-                </div>
+              <div>
+                <label className="block text-xs text-[#56605A] mb-1">Key Herbs (comma-separated)</label>
+                <input
+                  type="text"
+                  value={herbsText}
+                  onChange={(e) => setHerbsText(e.target.value)}
+                  className="w-full h-10 px-3 text-sm bg-[#FAF9F6] border border-[#E2DFD6]"
+                />
               </div>
+
+              <RichTextEditor
+                label="How to Use"
+                value={editingProduct.howToUse}
+                onChange={(nextHowTo) =>
+                  setEditingProduct({ ...editingProduct, howToUse: nextHowTo })
+                }
+                maxLength={4000}
+                placeholder="Write step-by-step usage directions. Select text and click Bold, Italic, Heading, Bullets, or pick a Font."
+              />
 
               {/* Variants */}
               <div className="pt-3 border-t border-[#E2DFD6]">

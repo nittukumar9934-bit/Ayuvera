@@ -189,7 +189,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'slug', 'name', 'subtitle', 'category', 'categoryLabel',
           'imageUrl', 'imagePosition', 'shortNote', 'description', 'keyHerbs',
-          'howToUse', 'originNote', 'rating', 'reviewCount', 'tag', 'variants', 'updatedAt'
+          'howToUse', 'originNote', 'rating', 'reviewCount', 'tag', 'galleryImages', 'variants', 'updatedAt'
         ])
         && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 120
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
@@ -201,11 +201,12 @@ service cloud.firestore {
         && data.shortNote is string && data.shortNote.size() <= 120
         && data.description is string && data.description.size() <= 8000
         && data.keyHerbs is list && data.keyHerbs.size() <= 15 && (data.keyHerbs.size() == 0 || data.keyHerbs[0] is string)
-        && data.howToUse is string && data.howToUse.size() <= 800
+        && data.howToUse is string && data.howToUse.size() <= 4000
         && data.originNote is string && data.originNote.size() <= 200
         && data.rating is number && data.rating >= 1 && data.rating <= 5
         && data.reviewCount is number && data.reviewCount >= 0
         && (!('tag' in data) || (data.tag is string && data.tag.size() <= 40))
+        && (!('galleryImages' in data) || (data.galleryImages is list && data.galleryImages.size() <= 7 && (data.galleryImages.size() == 0 || data.galleryImages[0] is string)))
         && data.variants is list && data.variants.size() >= 1 && data.variants.size() <= 8 && data.variants[0] is map
         && data.updatedAt is timestamp;
     }
@@ -310,6 +311,38 @@ service cloud.firestore {
         && data.height is number && data.height >= 1 && data.height <= 4000
         && data.sizeBytes is number && data.sizeBytes >= 1 && data.sizeBytes <= 350000
         && isValidEmail(data.uploadedBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+          'productId', 'productName', 'productSlug', 'userId',
+          'authorName', 'rating', 'comment', 'photoDataUrl', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'productId', 'productName', 'productSlug', 'userId',
+          'authorName', 'rating', 'comment', 'photoDataUrl', 'createdAt'
+        ])
+        && data.productId is string && data.productId.size() >= 1 && data.productId.size() <= 64 && data.productId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 140
+        && data.productSlug is string && data.productSlug.size() >= 1 && data.productSlug.size() <= 120
+        && isValidId(data.userId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() >= 4 && data.comment.size() <= 1000
+        && data.photoDataUrl is string
+        && data.photoDataUrl.size() <= 280000
+        && (
+          data.photoDataUrl == ''
+          || (
+            data.photoDataUrl.size() >= 30
+            && (
+              data.photoDataUrl[0:23] == 'data:image/webp;base64,'
+              || data.photoDataUrl[0:23] == 'data:image/jpeg;base64,'
+              || data.photoDataUrl[0:22] == 'data:image/png;base64,'
+            )
+          )
+        )
         && data.createdAt is timestamp;
     }
 
@@ -568,6 +601,25 @@ service cloud.firestore {
 
       allow update: if false;
       allow delete: if isAdmin() && isValidId(mediaId);
+    }
+
+    // ---------------------------------------------------------
+    // Customer Product Reviews (Public Read, Verified Create, Owner/Admin Delete)
+    // ---------------------------------------------------------
+    match /reviews/{reviewId} {
+      allow get, list: if true;
+
+      allow create: if isVerifiedUser()
+        && isValidId(reviewId)
+        && isValidReview(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(reviewId) && (
+        isAdmin()
+        || (isVerifiedUser() && existing().userId == request.auth.uid)
+      );
     }
   }
 }

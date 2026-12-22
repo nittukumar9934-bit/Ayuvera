@@ -35,6 +35,7 @@ export interface Product {
   rating: number;
   reviewCount: number;
   tag?: string;
+  galleryImages?: string[];
   variants: ProductVariant[];
 }
 
@@ -201,5 +202,19 @@ export interface MediaAssetRecord {
   uploadedBy: string;
   createdAtIso: string;
 }
+
+export interface ProductReviewRecord {
+  id: string;
+  productId: string;
+  productName: string;
+  productSlug: string;
+  userId: string;
+  authorName: string;
+  rating: number;
+  comment: string;
+  photoDataUrl: string;
+  createdAtIso: string;
+}
+
 
 

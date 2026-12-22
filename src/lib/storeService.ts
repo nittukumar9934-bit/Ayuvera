@@ -37,6 +37,7 @@ import {
   PagesContentConfig,
   PopupConfig,
   Product,
+  ProductReviewRecord,
   ProductVariant,
   SeoConfig,
   ShippingAddress,
@@ -166,6 +167,12 @@ function parseProductDoc(id: string, data: Record<string, unknown>): Product {
     rating: Number(data.rating || 4.8),
     reviewCount: Number(data.reviewCount || 0),
     tag: data.tag ? String(data.tag) : undefined,
+    galleryImages: Array.isArray(data.galleryImages)
+      ? data.galleryImages
+          .map((u) => String(u).trim())
+          .filter(Boolean)
+          .slice(0, 7)
+      : [],
     variants: variants.length > 0 ? variants : [{ id: 'std', label: 'Standard', priceInr: 299, mrpInr: 499, inStock: true }],
   };
 }
@@ -683,11 +690,15 @@ export async function adminSaveProduct(product: Product): Promise<void> {
       shortNote: sanitizeText(product.shortNote, 120),
       description: product.description.trim().slice(0, 8000),
       keyHerbs: product.keyHerbs.map((h) => sanitizeText(h, 60)).filter(Boolean).slice(0, 15),
-      howToUse: product.howToUse.trim().slice(0, 800),
+      howToUse: product.howToUse.trim().slice(0, 4000),
       originNote: sanitizeText(product.originNote, 200),
       rating: Math.max(1, Math.min(5, Number(product.rating || 4.8))),
       reviewCount: Math.max(0, Math.round(Number(product.reviewCount || 0))),
       tag: sanitizeText(product.tag || '', 40),
+      galleryImages: (product.galleryImages || [])
+        .map((u) => sanitizeText(u, 500))
+        .filter(Boolean)
+        .slice(0, 7),
       variants: product.variants.slice(0, 8).map((v) => ({
         id: sanitizeText(v.id, 64),
         label: sanitizeText(v.label, SCHEMA_LIMITS.variantLabelMax),
@@ -1148,5 +1159,126 @@ export async function adminDeleteMediaAsset(mediaId: string): Promise<void> {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
+
+// ---------------------------------------------------------------------------
+// Customer Product Reviews (Public Read, Verified Create, Owner/Admin Delete)
+// ---------------------------------------------------------------------------
+function parseReviewDoc(id: string, data: Record<string, unknown>): ProductReviewRecord {
+  return {
+    id,
+    productId: String(data.productId || ''),
+    productName: String(data.productName || 'Ayuvera Product'),
+    productSlug: String(data.productSlug || data.productId || ''),
+    userId: String(data.userId || ''),
+    authorName: String(data.authorName || 'Customer'),
+    rating: Math.max(1, Math.min(5, Math.round(Number(data.rating || 5)))),
+    comment: String(data.comment || ''),
+    photoDataUrl: String(data.photoDataUrl || ''),
+    createdAtIso:
+      data.createdAt instanceof Timestamp
+        ? data.createdAt.toDate().toISOString()
+        : new Date().toISOString(),
+  };
+}
+
+export async function fetchProductReviews(productId: string): Promise<ProductReviewRecord[]> {
+  try {
+    const q = query(
+      collection(db, 'reviews'),
+      where('productId', '==', productId),
+      limit(30)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => parseReviewDoc(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchRecentReviews(maxItems = 6): Promise<ProductReviewRecord[]> {
+  try {
+    const q = query(collection(db, 'reviews'), orderBy('createdAt', 'desc'), limit(maxItems));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => parseReviewDoc(d.id, d.data() as Record<string, unknown>));
+  } catch {
+    try {
+      const fallbackQ = query(collection(db, 'reviews'), limit(Math.max(12, maxItems)));
+      const snap = await getDocs(fallbackQ);
+      return snap.docs
+        .map((d) => parseReviewDoc(d.id, d.data() as Record<string, unknown>))
+        .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso))
+        .slice(0, maxItems);
+    } catch {
+      return [];
+    }
+  }
+}
+
+export async function submitProductReview(params: {
+  user: User;
+  product: Product;
+  authorName: string;
+  rating: number;
+  comment: string;
+  photoFile?: File | null;
+}): Promise<ProductReviewRecord> {
+  const { user, product, authorName, rating, comment, photoFile } = params;
+  let photoDataUrl = '';
+  if (photoFile) {
+    const compressed = await compressImageFile(photoFile, 720);
+    if (compressed.dataUrl.length > 275000) {
+      throw new Error('Review photo is still too large after compression. Try a smaller photo.');
+    }
+    photoDataUrl = compressed.dataUrl;
+  }
+
+  const ref = doc(collection(db, 'reviews'));
+  const path = `reviews/${ref.id}`;
+  const cleanAuthor = sanitizeText(authorName || user.displayName || 'Customer', 80) || 'Customer';
+  const cleanComment = comment.trim().slice(0, 1000);
+  const clampedRating = Math.max(1, Math.min(5, Math.round(rating)));
+  const productSlug = sanitizeText(product.slug || product.id, 120);
+
+  try {
+    await setDoc(ref, {
+      productId: sanitizeText(product.id, 64),
+      productName: sanitizeText(product.name, SCHEMA_LIMITS.productNameMax),
+      productSlug,
+      userId: user.uid,
+      authorName: cleanAuthor,
+      rating: clampedRating,
+      comment: cleanComment,
+      photoDataUrl,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+
+  return {
+    id: ref.id,
+    productId: product.id,
+    productName: product.name,
+    productSlug,
+    userId: user.uid,
+    authorName: cleanAuthor,
+    rating: clampedRating,
+    comment: cleanComment,
+    photoDataUrl,
+    createdAtIso: new Date().toISOString(),
+  };
+}
+
+export async function deleteProductReview(reviewId: string): Promise<void> {
+  const path = `reviews/${reviewId}`;
+  try {
+    await deleteDoc(doc(db, 'reviews', reviewId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 
 

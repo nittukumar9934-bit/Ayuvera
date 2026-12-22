@@ -1,12 +1,16 @@
+import { type User } from 'firebase/auth';
 import { ArrowLeft, Banknote, Leaf, Minus, Plus, Share2, ShieldCheck, Star, Truck, Check } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FREE_SHIPPING_THRESHOLD_INR, formatInr } from '../data/products';
-import { Product, ProductVariant, RouteKey } from '../types/store';
-import { ProductImage } from './ProductImage';
+import { Product, ProductReviewRecord, ProductVariant, RouteKey } from '../types/store';
+import { ProductImageSlider } from './ProductImageSlider';
+import { ProductReviewsSection } from './ProductReviewsSection';
 import { RichDescription } from './RichText';
 
 interface ProductLandingPageProps {
   product: Product | null;
+  user: User | null;
+  isAdmin?: boolean;
   onBack: (route: RouteKey) => void;
   onAddToCart: (product: Product, variant: ProductVariant, quantity: number) => void;
   onBuyNowCod: (product: Product, variant: ProductVariant, quantity: number) => void;
@@ -14,6 +18,8 @@ interface ProductLandingPageProps {
 
 export function ProductLandingPage({
   product,
+  user,
+  isAdmin = false,
   onBack,
   onAddToCart,
   onBuyNowCod,
@@ -21,13 +27,24 @@ export function ProductLandingPage({
   const [variantId, setVariantId] = useState<string>('');
   const [quantity, setQuantity] = useState(1);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [liveReviews, setLiveReviews] = useState<ProductReviewRecord[]>([]);
 
   useEffect(() => {
     if (product) {
       setVariantId(product.variants[0]?.id || '');
       setQuantity(1);
+      setLiveReviews([]);
     }
   }, [product]);
+
+  const handleReviewsUpdated = useCallback((list: ProductReviewRecord[]) => {
+    setLiveReviews(list);
+  }, []);
+
+  const sliderImages = useMemo(
+    () => (product ? [product.imageUrl, ...(product.galleryImages || [])] : []),
+    [product]
+  );
 
   if (!product) {
     return (
@@ -95,28 +112,18 @@ export function ProductLandingPage({
 
       {/* Main Ad Hero Section */}
       <section className="max-w-7xl mx-auto px-6 md:px-10 py-10 lg:py-14 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-        {/* Left: Product Visual */}
+        {/* Left: Product Image Slider (5s auto + full gallery) */}
         <div className="lg:col-span-6">
-          <div className="relative bg-[#F2F0EA] border border-[#E2DFD6] aspect-[4/3] lg:aspect-square overflow-hidden">
-            <ProductImage
-              src={product.imageUrl}
-              alt={product.name}
-              title={product.name}
-              objectPosition={product.imagePosition}
-              className="w-full h-full object-cover"
-            />
-            {isOutOfStock ? (
-              <span className="absolute top-4 left-4 bg-[#7F1D1D] px-3 py-1 text-xs font-medium text-[#FAF9F6] tracking-wide">
-                Out of Stock
-              </span>
-            ) : (
-              product.tag && (
-                <span className="absolute top-4 left-4 bg-[#FAF9F6]/92 px-3 py-1 text-xs font-medium text-[#1B3B2F] tracking-wide">
-                  {product.tag}
-                </span>
-              )
-            )}
-          </div>
+          <ProductImageSlider
+            images={sliderImages}
+            alt={product.name}
+            objectPosition={product.imagePosition}
+            badge={isOutOfStock ? 'Out of Stock' : product.tag}
+            badgeTone={isOutOfStock ? 'danger' : 'default'}
+            intervalMs={5000}
+            aspectClassName="aspect-[4/3] lg:aspect-square"
+            showThumbnails
+          />
         </div>
 
         {/* Right: Purchase & COD Conversion Module */}
@@ -126,9 +133,14 @@ export function ProductLandingPage({
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1 tabular-nums text-[#1A211D] font-medium">
               <Star className="w-3.5 h-3.5 fill-[#8A6D3B] text-[#8A6D3B]" />
-              {product.rating.toFixed(1)}
+              {(liveReviews.length > 0
+                ? liveReviews.reduce((s, r) => s + r.rating, 0) / liveReviews.length
+                : product.rating
+              ).toFixed(1)}
             </span>
-            <span className="tabular-nums">({product.reviewCount} verified reviews)</span>
+            <span className="tabular-nums">
+              ({liveReviews.length > 0 ? liveReviews.length : product.reviewCount} verified reviews)
+            </span>
           </div>
 
           <h1 className="font-display text-4xl sm:text-5xl font-medium text-[#1A211D] leading-[1.08]">
@@ -293,7 +305,10 @@ export function ProductLandingPage({
               {product.howToUse && (
                 <div>
                   <h2 className="font-display text-2xl text-[#1A211D] mb-2">How to Use</h2>
-                  <p className="text-sm text-[#56605A] leading-relaxed">{product.howToUse}</p>
+                  <RichDescription
+                    content={product.howToUse}
+                    className="text-sm text-[#56605A] leading-relaxed"
+                  />
                 </div>
               )}
             </div>
@@ -324,6 +339,14 @@ export function ProductLandingPage({
           </div>
         </div>
       </section>
+
+      {/* Customer Reviews with Photo Upload */}
+      <ProductReviewsSection
+        product={product}
+        user={user}
+        isAdmin={isAdmin}
+        onReviewsUpdated={handleReviewsUpdated}
+      />
 
       {/* Mobile Sticky COD Bar */}
       <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E2DFD6] px-4 py-3 flex items-center justify-between gap-3 shadow-[0_-8px_24px_-12px_rgba(27,59,47,0.18)]">

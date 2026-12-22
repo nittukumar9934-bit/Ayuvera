@@ -6,7 +6,10 @@ import {
   Eye,
   FileText,
   Gift,
+  Image as ImageIcon,
+  ImagePlus,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Mail,
   Megaphone,
@@ -18,7 +21,8 @@ import {
   ShoppingCart,
   Trash2,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ImageUploadField } from './ImageUploadField';
 import {
   BUNDLED_IMAGE_PRESETS,
   DEFAULT_PAGES_CONTENT,
@@ -28,17 +32,20 @@ import {
 } from '../data/products';
 import { signInWithGoogle, signOutAccount } from '../lib/firebase';
 import { DEFAULT_SEO } from '../lib/seo';
+import { formatBytes, toMediaUrl } from '../lib/imageUpload';
 import {
   adminAddAdminEmail,
   adminDeleteAdminEmail,
   adminDeleteGiftCard,
   adminDeleteInquiry,
+  adminDeleteMediaAsset,
   adminDeleteOrder,
   adminDeleteProduct,
   adminFetchAdminEmails,
   adminFetchAllOrders,
   adminFetchGiftCards,
   adminFetchInquiries,
+  adminFetchMediaAssets,
   adminSaveGiftCard,
   adminSavePagesContent,
   adminSavePopupConfig,
@@ -47,6 +54,7 @@ import {
   adminSeedDefaultProducts,
   adminUpdateInquiryStatus,
   adminUpdateOrderStatus,
+  adminUploadMediaAsset,
   checkIsAdmin,
   fetchOrderItems,
   fetchStoreProducts,
@@ -62,6 +70,7 @@ import {
   ContactInquiry,
   GiftCardRecord,
   InquiryStatus,
+  MediaAssetRecord,
   OrderItemRecord,
   OrderRecord,
   OrderStatus,
@@ -73,7 +82,7 @@ import {
   SeoConfig,
 } from '../types/store';
 
-type AdminTab = 'overview' | 'products' | 'orders' | 'gift-cards' | 'popup-seo' | 'pages' | 'inquiries' | 'admins';
+type AdminTab = 'overview' | 'products' | 'media' | 'orders' | 'gift-cards' | 'popup-seo' | 'pages' | 'inquiries' | 'admins';
 
 interface AdminDashboardProps {
   user: User | null;
@@ -128,6 +137,14 @@ export function AdminDashboard({
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [newAdminLabel, setNewAdminLabel] = useState('');
   const [confirmRemoveAdminEmail, setConfirmRemoveAdminEmail] = useState<string | null>(null);
+
+  // Media library state (loaded lazily when Media tab is opened)
+  const [mediaAssets, setMediaAssets] = useState<MediaAssetRecord[]>([]);
+  const [mediaLoaded, setMediaLoaded] = useState(false);
+  const [mediaUploading, setMediaUploading] = useState(false);
+  const [copiedMediaId, setCopiedMediaId] = useState<string | null>(null);
+  const [confirmDeleteMediaId, setConfirmDeleteMediaId] = useState<string | null>(null);
+  const mediaInputRef = useRef<HTMLInputElement | null>(null);
 
   const isPrimaryOwner = isBootstrappedAdmin(user);
 
@@ -223,6 +240,23 @@ export function AdminDashboard({
       loadAllAdminData();
     }
   }, [isAdmin, loadAllAdminData]);
+
+  const loadMediaLibrary = useCallback(async () => {
+    if (!isAdmin) return;
+    try {
+      const assets = await adminFetchMediaAssets();
+      setMediaAssets(assets);
+      setMediaLoaded(true);
+    } catch {
+      flash('err', 'Failed to load Media Library.');
+    }
+  }, [isAdmin, flash]);
+
+  useEffect(() => {
+    if (isAdmin && tab === 'media' && !mediaLoaded) {
+      loadMediaLibrary();
+    }
+  }, [isAdmin, tab, mediaLoaded, loadMediaLibrary]);
 
   const stats = useMemo(() => {
     const activeOrders = orders.filter((o) => o.orderStatus !== 'cancelled');
@@ -605,9 +639,48 @@ export function AdminDashboard({
     }
   };
 
+  const handleMediaFileUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0 || !user?.email) return;
+    setMediaUploading(true);
+    try {
+      const uploaded: MediaAssetRecord[] = [];
+      for (const file of Array.from(files).slice(0, 6)) {
+        const asset = await adminUploadMediaAsset({
+          file,
+          uploadedByEmail: user.email,
+          maxDimension: 1200,
+        });
+        uploaded.push(asset);
+      }
+      setMediaAssets((prev) => [...uploaded, ...prev]);
+      setMediaLoaded(true);
+      flash('ok', `Uploaded ${uploaded.length} image${uploaded.length === 1 ? '' : 's'} to Media Library.`);
+    } catch (err) {
+      flash('err', err instanceof Error ? err.message : 'Could not upload image.');
+    } finally {
+      setMediaUploading(false);
+      if (mediaInputRef.current) mediaInputRef.current.value = '';
+    }
+  };
+
+  const handleDeleteMedia = async (mediaId: string) => {
+    setBusy(true);
+    try {
+      await adminDeleteMediaAsset(mediaId);
+      setMediaAssets((prev) => prev.filter((m) => m.id !== mediaId));
+      setConfirmDeleteMediaId(null);
+      flash('ok', 'Image removed from Media Library.');
+    } catch {
+      flash('err', 'Could not delete image.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const navItems: { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'products', label: 'Products', icon: Package },
+    { id: 'media', label: 'Media', icon: ImageIcon },
     { id: 'orders', label: 'Orders', icon: ShoppingCart },
     { id: 'gift-cards', label: 'Gift Cards', icon: Gift },
     { id: 'popup-seo', label: 'Pop-Up & SEO', icon: Megaphone },
@@ -891,39 +964,20 @@ export function AdminDashboard({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs text-[#56605A] mb-1">Studio Image Preset</label>
-                  <select
-                    value={
-                      BUNDLED_IMAGE_PRESETS.some((p) => p.url === editingProduct.imageUrl)
-                        ? editingProduct.imageUrl
-                        : ''
-                    }
-                    onChange={(e) => {
-                      if (e.target.value) setEditingProduct({ ...editingProduct, imageUrl: e.target.value });
-                    }}
-                    className="w-full h-10 px-3 text-sm bg-[#FAF9F6] border border-[#E2DFD6]"
-                  >
-                    <option value="">Custom URL below</option>
-                    {BUNDLED_IMAGE_PRESETS.map((p) => (
-                      <option key={p.url} value={p.url}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs text-[#56605A] mb-1">Image URL</label>
-                  <input
-                    type="text"
-                    required
-                    value={editingProduct.imageUrl}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, imageUrl: e.target.value })}
-                    className="w-full h-10 px-3 text-sm bg-[#FAF9F6] border border-[#E2DFD6]"
-                  />
-                </div>
-              </div>
+              <ImageUploadField
+                label="Product Image"
+                value={editingProduct.imageUrl}
+                onChange={(nextUrl) => setEditingProduct({ ...editingProduct, imageUrl: nextUrl })}
+                uploadedByEmail={user.email || BOOTSTRAPPED_ADMIN_EMAIL}
+                required
+                presets={BUNDLED_IMAGE_PRESETS}
+                maxDimension={1000}
+                onUploaded={(asset) => {
+                  setMediaAssets((prev) => [asset, ...prev.filter((m) => m.id !== asset.id)]);
+                  flash('ok', `Uploaded "${asset.name}" to Media Library.`);
+                }}
+                onError={(msg) => flash('err', msg)}
+              />
 
               <div>
                 <label className="block text-xs text-[#56605A] mb-1">Description</label>
@@ -1537,6 +1591,21 @@ export function AdminDashboard({
               </select>
             </div>
 
+            <ImageUploadField
+              label="Optional Pop-Up Banner Image"
+              value={popupDraft.imageUrl || ''}
+              onChange={(nextUrl) => setPopupDraft({ ...popupDraft, imageUrl: nextUrl })}
+              uploadedByEmail={user.email || BOOTSTRAPPED_ADMIN_EMAIL}
+              allowClear
+              previewAspect="wide"
+              maxDimension={900}
+              onUploaded={(asset) => {
+                setMediaAssets((prev) => [asset, ...prev.filter((m) => m.id !== asset.id)]);
+                flash('ok', `Uploaded "${asset.name}" for Pop-Up banner.`);
+              }}
+              onError={(msg) => flash('err', msg)}
+            />
+
             <div className="flex gap-2">
               <button
                 type="submit"
@@ -1622,6 +1691,22 @@ export function AdminDashboard({
                 className="w-full h-10 px-3 text-sm bg-[#FAF9F6] border border-[#E2DFD6]"
               />
             </div>
+
+            <ImageUploadField
+              label="Homepage Hero Banner Image (Optional)"
+              value={seoDraft.heroImageUrl || ''}
+              onChange={(nextUrl) => setSeoDraft({ ...seoDraft, heroImageUrl: nextUrl })}
+              uploadedByEmail={user.email || BOOTSTRAPPED_ADMIN_EMAIL}
+              allowClear
+              previewAspect="wide"
+              maxDimension={1200}
+              placeholder="Leave empty to use default Ayuvera banner"
+              onUploaded={(asset) => {
+                setMediaAssets((prev) => [asset, ...prev.filter((m) => m.id !== asset.id)]);
+                flash('ok', `Uploaded "${asset.name}" for Hero banner.`);
+              }}
+              onError={(msg) => flash('err', msg)}
+            />
 
             <div className="flex gap-2">
               <button
@@ -1788,6 +1873,146 @@ export function AdminDashboard({
           )}
         </div>
       )}
+      {/* MEDIA LIBRARY */}
+      {tab === 'media' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="font-display text-2xl text-[#1A211D]">Media Library</h2>
+              <p className="text-xs text-[#56605A] mt-0.5">
+                Upload images from your computer or phone to use in Products, the Homepage Hero Banner, Pop-Up announcements, or anywhere via their <span className="font-mono">media://</span> link.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <input
+                ref={mediaInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/*"
+                multiple
+                className="hidden"
+                onChange={(e) => handleMediaFileUpload(e.target.files)}
+              />
+              <button
+                type="button"
+                disabled={mediaUploading}
+                onClick={() => mediaInputRef.current?.click()}
+                className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#1B3B2F] text-[#FAF9F6] text-xs font-medium hover:bg-[#142D24] disabled:opacity-50 cursor-pointer"
+              >
+                {mediaUploading ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <ImagePlus className="w-3.5 h-3.5" />
+                )}
+                <span>{mediaUploading ? 'Uploading…' : 'Upload Images'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={loadMediaLibrary}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 border border-[#E2DFD6] bg-white text-xs text-[#1A211D] hover:bg-[#F2F0EA] cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Refresh</span>
+              </button>
+            </div>
+          </div>
+
+          {mediaAssets.length === 0 ? (
+            <div
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                handleMediaFileUpload(e.dataTransfer.files);
+              }}
+              className="bg-white border border-dashed border-[#C9C4B8] p-12 text-center space-y-3"
+            >
+              <ImagePlus className="w-8 h-8 text-[#56605A]/60 mx-auto" strokeWidth={1.4} />
+              <p className="text-sm text-[#1A211D] font-medium">No uploaded images yet</p>
+              <p className="text-xs text-[#56605A] max-w-sm mx-auto">
+                Drag and drop JPG, PNG, or WebP files here—or click Upload Images above. Photos are automatically compressed so your storefront loads fast.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+              {mediaAssets.map((asset) => {
+                const refUrl = toMediaUrl(asset.id);
+                return (
+                  <div key={asset.id} className="bg-white border border-[#E2DFD6] flex flex-col">
+                    <div className="aspect-square bg-[#F2F0EA] overflow-hidden border-b border-[#E2DFD6]">
+                      <img
+                        src={asset.dataUrl}
+                        alt={asset.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="p-3 space-y-2 flex-1 flex flex-col justify-between">
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium text-[#1A211D] truncate" title={asset.name}>
+                          {asset.name}
+                        </div>
+                        <div className="text-[11px] text-[#56605A] tabular-nums">
+                          {asset.width}×{asset.height} · {formatBytes(asset.sizeBytes)}
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E2DFD6]">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await navigator.clipboard.writeText(refUrl).catch(() => {});
+                            setCopiedMediaId(asset.id);
+                            window.setTimeout(() => setCopiedMediaId(null), 1500);
+                          }}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1B3B2F] hover:underline cursor-pointer"
+                        >
+                          {copiedMediaId === asset.id ? (
+                            <>
+                              <Check className="w-3 h-3" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" />
+                              <span>Copy Link</span>
+                            </>
+                          )}
+                        </button>
+                        {confirmDeleteMediaId === asset.id ? (
+                          <div className="inline-flex items-center gap-1 text-[11px]">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleDeleteMedia(asset.id)}
+                              className="px-2 py-0.5 bg-[#7F1D1D] text-white cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteMediaId(null)}
+                              className="px-1.5 py-0.5 border border-[#E2DFD6] cursor-pointer"
+                            >
+                              No
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteMediaId(asset.id)}
+                            aria-label={`Delete ${asset.name}`}
+                            className="p-1 text-[#56605A] hover:text-[#7F1D1D] cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* ADMIN ACCESS (Primary Owner Only) */}
       {tab === 'admins' && isPrimaryOwner && (
         <div className="space-y-6 max-w-3xl">

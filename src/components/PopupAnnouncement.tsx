@@ -1,6 +1,7 @@
 import { Check, Copy, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { PopupConfig, RouteKey } from '../types/store';
+import { ProductImage } from './ProductImage';
 
 interface PopupAnnouncementProps {
   config: PopupConfig;
@@ -48,23 +49,34 @@ export function PopupAnnouncement({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-md bg-[#FAF9F6] border border-[#E2DFD6] p-8 shadow-2xl text-center"
+        className="relative w-full max-w-md bg-[#FAF9F6] border border-[#E2DFD6] shadow-2xl text-center overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={onClose}
           aria-label="Close announcement"
-          className="absolute top-3.5 right-3.5 w-9 h-9 flex items-center justify-center text-[#56605A] hover:text-[#1A211D] hover:bg-[#F2F0EA] transition-colors cursor-pointer"
+          className="absolute top-3 right-3 z-10 w-9 h-9 flex items-center justify-center bg-[#FAF9F6]/90 text-[#56605A] hover:text-[#1A211D] hover:bg-[#F2F0EA] transition-colors cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
 
-        <p className="text-xs font-medium text-[#1B3B2F] tracking-wide mb-3">
-          Ayuvera Natural Announcement
-        </p>
-        <h2
-          id="popup-announcement-title"
+        {config.imageUrl && (
+          <div className="w-full h-44 bg-[#F2F0EA] border-b border-[#E2DFD6] overflow-hidden">
+            <ProductImage
+              src={config.imageUrl}
+              alt={config.title || 'Store announcement'}
+              className="w-full h-full object-cover"
+            />
+          </div>
+        )}
+
+        <div className="p-8">
+          <p className="text-xs font-medium text-[#1B3B2F] tracking-wide mb-3">
+            Ayuvera Natural Announcement
+          </p>
+          <h2
+            id="popup-announcement-title"
           className="font-display text-3xl sm:text-4xl font-medium text-[#1A211D] leading-tight mb-3"
         >
           {config.title}
@@ -110,6 +122,7 @@ export function PopupAnnouncement({
           >
             Dismiss
           </button>
+        </div>
         </div>
       </div>
     </div>

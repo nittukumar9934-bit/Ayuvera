@@ -234,24 +234,26 @@ service cloud.firestore {
       return (
         configId == 'popup'
         && data.keys().hasAll(['enabled', 'title', 'message', 'promoCode', 'ctaLabel', 'ctaRoute', 'updatedAt'])
-        && data.keys().hasOnly(['enabled', 'title', 'message', 'promoCode', 'ctaLabel', 'ctaRoute', 'updatedAt'])
+        && data.keys().hasOnly(['enabled', 'title', 'message', 'promoCode', 'ctaLabel', 'ctaRoute', 'imageUrl', 'updatedAt'])
         && data.enabled is bool
         && data.title is string && data.title.size() <= 120
         && data.message is string && data.message.size() <= 500
         && data.promoCode is string && data.promoCode.size() <= 32
         && data.ctaLabel is string && data.ctaLabel.size() <= 60
         && data.ctaRoute in ['home', 'gift-cards', 'about', 'contact']
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500))
         && data.updatedAt is timestamp
       ) || (
         configId == 'seo'
         && data.keys().hasAll(['metaTitle', 'metaDescription', 'announcementText', 'contactEmail', 'contactPhone', 'storeAddress', 'updatedAt'])
-        && data.keys().hasOnly(['metaTitle', 'metaDescription', 'announcementText', 'contactEmail', 'contactPhone', 'storeAddress', 'updatedAt'])
+        && data.keys().hasOnly(['metaTitle', 'metaDescription', 'announcementText', 'contactEmail', 'contactPhone', 'storeAddress', 'heroImageUrl', 'updatedAt'])
         && data.metaTitle is string && data.metaTitle.size() <= 120
         && data.metaDescription is string && data.metaDescription.size() <= 280
         && data.announcementText is string && data.announcementText.size() <= 160
         && data.contactEmail is string && data.contactEmail.size() <= 200
         && data.contactPhone is string && data.contactPhone.size() <= 30
         && data.storeAddress is string && data.storeAddress.size() <= 240
+        && (!('heroImageUrl' in data) || (data.heroImageUrl is string && data.heroImageUrl.size() <= 500))
         && data.updatedAt is timestamp
       ) || (
         configId == 'pages'
@@ -285,6 +287,30 @@ service cloud.firestore {
         && data.label is string && data.label.size() <= 80
         && isValidEmail(data.addedBy)
         && data.addedAt is timestamp;
+    }
+
+    function isValidMedia(data) {
+      return data.keys().hasAll([
+          'name', 'mimeType', 'dataUrl', 'width', 'height', 'sizeBytes', 'uploadedBy', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'mimeType', 'dataUrl', 'width', 'height', 'sizeBytes', 'uploadedBy', 'createdAt'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.mimeType in ['image/webp', 'image/jpeg', 'image/png']
+        && data.dataUrl is string
+        && data.dataUrl.size() >= 30
+        && data.dataUrl.size() <= 350000
+        && (
+          data.dataUrl[0:23] == 'data:image/webp;base64,'
+          || data.dataUrl[0:23] == 'data:image/jpeg;base64,'
+          || data.dataUrl[0:22] == 'data:image/png;base64,'
+        )
+        && data.width is number && data.width >= 1 && data.width <= 4000
+        && data.height is number && data.height >= 1 && data.height <= 4000
+        && data.sizeBytes is number && data.sizeBytes >= 1 && data.sizeBytes <= 350000
+        && isValidEmail(data.uploadedBy)
+        && data.createdAt is timestamp;
     }
 
     // ---------------------------------------------------------
@@ -525,6 +551,23 @@ service cloud.firestore {
         && isValidId(inquiryId)
         && isValidInquiry(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+    }
+
+    // ---------------------------------------------------------
+    // Uploaded Media Assets (Public Get by ID, Admin List/Write/Delete)
+    // ---------------------------------------------------------
+    match /media/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(mediaId)
+        && isValidMedia(incoming())
+        && incoming().uploadedBy == request.auth.token.email
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(mediaId);
     }
   }
 }

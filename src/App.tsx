@@ -443,7 +443,7 @@ function StorefrontApp() {
             <section className="relative w-full min-h-[540px] lg:min-h-[600px] flex items-center bg-[#182B23] overflow-hidden">
               <div className="absolute inset-0">
                 <ProductImage
-                  src={HERO_IMAGE_URL}
+                  src={seoConfig.heroImageUrl || HERO_IMAGE_URL}
                   alt="Fresh Amla, Bhringraj leaves, hibiscus and stone mortar for Ayuvera herbal formulations"
                   objectPosition="78% center"
                   className="w-full h-full object-cover"

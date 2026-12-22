@@ -166,6 +166,22 @@
         "addedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["email", "label", "addedBy", "addedAt"]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Compressed image asset uploaded by an admin for reuse across products, hero banner, and pop-ups.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "mimeType": { "type": "string", "enum": ["image/webp", "image/jpeg", "image/png"] },
+        "dataUrl": { "type": "string", "minLength": 30, "maxLength": 350000 },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "sizeBytes": { "type": "number" },
+        "uploadedBy": { "type": "string", "format": "email", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "mimeType", "dataUrl", "width", "height", "sizeBytes", "uploadedBy", "createdAt"]
     }
   },
   "firestore": {
@@ -204,6 +220,10 @@
     "/adminEmails/{email}": {
       "schema": { "$ref": "#/entities/AdminEmail" },
       "description": "Co-admin allowlist keyed by lowercase Google email; managed exclusively by the primary admin."
+    },
+    "/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Admin-uploaded compressed images publicly readable by ID for storefront rendering."
     }
   }
 }

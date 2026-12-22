@@ -30,6 +30,7 @@ import {
   ContactInquiry,
   GiftCardRecord,
   InquiryStatus,
+  MediaAssetRecord,
   OrderItemRecord,
   OrderRecord,
   OrderStatus,
@@ -42,6 +43,7 @@ import {
   UserProfile,
 } from '../types/store';
 import { db, handleFirestoreError, OperationType } from './firebase';
+import { compressImageFile, extractMediaId, isMediaUrl } from './imageUpload';
 import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   generateOrderNumber,
@@ -194,6 +196,7 @@ export async function fetchSitePopupConfig(): Promise<PopupConfig> {
       promoCode: String(d.promoCode || ''),
       ctaLabel: String(d.ctaLabel || DEFAULT_POPUP_CONFIG.ctaLabel),
       ctaRoute: (d.ctaRoute || 'home') as PopupConfig['ctaRoute'],
+      imageUrl: d.imageUrl ? String(d.imageUrl) : '',
     };
   } catch {
     return DEFAULT_POPUP_CONFIG;
@@ -212,6 +215,7 @@ export async function fetchSiteSeoConfig(): Promise<SeoConfig> {
       contactEmail: String(d.contactEmail || DEFAULT_SEO.contactEmail),
       contactPhone: String(d.contactPhone || DEFAULT_SEO.contactPhone),
       storeAddress: String(d.storeAddress || DEFAULT_SEO.storeAddress),
+      heroImageUrl: d.heroImageUrl ? String(d.heroImageUrl) : '',
     };
   } catch {
     return DEFAULT_SEO;
@@ -830,6 +834,7 @@ export async function adminSavePopupConfig(config: PopupConfig): Promise<void> {
       promoCode: normalizeGiftCardCode(config.promoCode),
       ctaLabel: sanitizeText(config.ctaLabel, 60),
       ctaRoute: config.ctaRoute,
+      imageUrl: sanitizeText(config.imageUrl || '', 500),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -847,6 +852,7 @@ export async function adminSaveSeoConfig(config: SeoConfig): Promise<void> {
       contactEmail: sanitizeText(config.contactEmail, SCHEMA_LIMITS.emailMax),
       contactPhone: sanitizeText(config.contactPhone, 30),
       storeAddress: sanitizeText(config.storeAddress, 240),
+      heroImageUrl: sanitizeText(config.heroImageUrl || '', 500),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -1000,4 +1006,147 @@ export async function adminDeleteAdminEmail(email: string): Promise<void> {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
+
+// ---------------------------------------------------------------------------
+// Media Library (Compressed Images Stored in Firestore /media/{mediaId})
+// ---------------------------------------------------------------------------
+const mediaDataCache = new Map<string, string>();
+const mediaInflight = new Map<string, Promise<string | null>>();
+
+export function getCachedMediaDataUrl(mediaId: string): string | null {
+  const mem = mediaDataCache.get(mediaId);
+  if (mem) return mem;
+  try {
+    const stored = window.localStorage.getItem(`ayuvera_media_${mediaId}`);
+    if (stored) {
+      mediaDataCache.set(mediaId, stored);
+      return stored;
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+  return null;
+}
+
+function cacheMediaDataUrl(mediaId: string, dataUrl: string): void {
+  mediaDataCache.set(mediaId, dataUrl);
+  try {
+    window.localStorage.setItem(`ayuvera_media_${mediaId}`, dataUrl);
+  } catch {
+    // Ignore localStorage quota exceeded cleanly; in-memory cache still works
+  }
+}
+
+export async function resolveMediaDataUrl(url: string): Promise<string | null> {
+  if (!isMediaUrl(url)) return url;
+  const mediaId = extractMediaId(url);
+  if (!mediaId) return null;
+
+  const cached = getCachedMediaDataUrl(mediaId);
+  if (cached) return cached;
+
+  const existing = mediaInflight.get(mediaId);
+  if (existing) return existing;
+
+  const promise = getDoc(doc(db, 'media', mediaId))
+    .then((snap) => {
+      if (!snap.exists()) return null;
+      const dataUrl = String(snap.data().dataUrl || '');
+      if (!dataUrl.startsWith('data:image/')) return null;
+      cacheMediaDataUrl(mediaId, dataUrl);
+      return dataUrl;
+    })
+    .catch(() => null)
+    .finally(() => {
+      mediaInflight.delete(mediaId);
+    });
+
+  mediaInflight.set(mediaId, promise);
+  return promise;
+}
+
+export async function adminFetchMediaAssets(): Promise<MediaAssetRecord[]> {
+  const path = 'media';
+  try {
+    const snap = await getDocs(query(collection(db, 'media'), limit(60)));
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        const dataUrl = String(data.dataUrl || '');
+        if (dataUrl) cacheMediaDataUrl(d.id, dataUrl);
+        return {
+          id: d.id,
+          name: String(data.name || d.id),
+          mimeType: (data.mimeType || 'image/webp') as MediaAssetRecord['mimeType'],
+          dataUrl,
+          width: Number(data.width || 0),
+          height: Number(data.height || 0),
+          sizeBytes: Number(data.sizeBytes || dataUrl.length),
+          uploadedBy: String(data.uploadedBy || ''),
+          createdAtIso:
+            data.createdAt instanceof Timestamp
+              ? data.createdAt.toDate().toISOString()
+              : new Date().toISOString(),
+        };
+      })
+      .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function adminUploadMediaAsset(params: {
+  file: File;
+  uploadedByEmail: string;
+  maxDimension?: number;
+}): Promise<MediaAssetRecord> {
+  const compressed = await compressImageFile(params.file, params.maxDimension ?? 1000);
+  const ref = doc(collection(db, 'media'));
+  const path = `media/${ref.id}`;
+
+  try {
+    await setDoc(ref, {
+      name: sanitizeText(compressed.name, 120) || 'image',
+      mimeType: compressed.mimeType,
+      dataUrl: compressed.dataUrl,
+      width: compressed.width,
+      height: compressed.height,
+      sizeBytes: compressed.sizeBytes,
+      uploadedBy: params.uploadedByEmail,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+
+  cacheMediaDataUrl(ref.id, compressed.dataUrl);
+
+  return {
+    id: ref.id,
+    name: sanitizeText(compressed.name, 120) || 'image',
+    mimeType: compressed.mimeType,
+    dataUrl: compressed.dataUrl,
+    width: compressed.width,
+    height: compressed.height,
+    sizeBytes: compressed.sizeBytes,
+    uploadedBy: params.uploadedByEmail,
+    createdAtIso: new Date().toISOString(),
+  };
+}
+
+export async function adminDeleteMediaAsset(mediaId: string): Promise<void> {
+  const path = `media/${mediaId}`;
+  try {
+    await deleteDoc(doc(db, 'media', mediaId));
+    mediaDataCache.delete(mediaId);
+    try {
+      window.localStorage.removeItem(`ayuvera_media_${mediaId}`);
+    } catch {
+      // Ignore
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 

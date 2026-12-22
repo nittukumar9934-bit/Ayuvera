@@ -132,6 +132,7 @@ export interface PopupConfig {
   promoCode: string;
   ctaLabel: string;
   ctaRoute: 'home' | 'gift-cards' | 'about' | 'contact';
+  imageUrl?: string;
 }
 
 export interface SeoConfig {
@@ -141,6 +142,7 @@ export interface SeoConfig {
   contactEmail: string;
   contactPhone: string;
   storeAddress: string;
+  heroImageUrl?: string;
 }
 
 export interface PagesContentConfig {
@@ -186,4 +188,17 @@ export interface AdminEmailRecord {
   addedBy: string;
   addedAtIso: string;
 }
+
+export interface MediaAssetRecord {
+  id: string;
+  name: string;
+  mimeType: 'image/webp' | 'image/jpeg' | 'image/png';
+  dataUrl: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  uploadedBy: string;
+  createdAtIso: string;
+}
+
 

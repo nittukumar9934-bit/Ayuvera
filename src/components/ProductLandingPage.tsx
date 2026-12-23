@@ -121,7 +121,7 @@ export function ProductLandingPage({
             badge={isOutOfStock ? 'Out of Stock' : product.tag}
             badgeTone={isOutOfStock ? 'danger' : 'default'}
             intervalMs={5000}
-            aspectClassName="aspect-[4/3] lg:aspect-square"
+            aspectClassName="min-h-[260px]"
             showThumbnails
           />
         </div>

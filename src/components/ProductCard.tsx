@@ -41,7 +41,7 @@ export function ProductCard({
       <button
         type="button"
         onClick={() => onOpenDetail(product, selectedVariant.id)}
-        className="relative aspect-[4/3] w-full overflow-hidden bg-[#F2F0EA] text-left cursor-pointer"
+        className="relative aspect-[4/3] w-full overflow-hidden bg-white border-b border-[#E2DFD6]/60 flex items-center justify-center p-2 text-left cursor-pointer"
         aria-label={`View details for ${product.name}`}
       >
         <ProductImage
@@ -49,7 +49,7 @@ export function ProductCard({
           alt={product.name}
           title={product.name}
           objectPosition={product.imagePosition}
-          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+          className="max-w-full max-h-full w-auto h-auto object-contain transition-transform duration-300 group-hover:scale-[1.03]"
         />
         {isOutOfStock ? (
           <span className="absolute top-3 left-3 bg-[#7F1D1D] px-2.5 py-1 text-[11px] font-medium text-[#FAF9F6] tracking-wide">

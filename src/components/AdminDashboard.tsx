@@ -1080,11 +1080,11 @@ export function AdminDashboard({
                         key={`${imgUrl}-${idx}`}
                         className="relative group border border-[#E2DFD6] bg-white overflow-hidden"
                       >
-                        <div className="aspect-square bg-[#F2F0EA]">
+                        <div className="aspect-square bg-white p-1 flex items-center justify-center">
                           <ProductImage
                             src={imgUrl}
                             alt={`Gallery image ${idx + 1}`}
-                            className="w-full h-full object-cover"
+                            className="max-w-full max-h-full w-auto h-auto object-contain"
                           />
                         </div>
                         <button
@@ -2180,11 +2180,11 @@ export function AdminDashboard({
                 const refUrl = toMediaUrl(asset.id);
                 return (
                   <div key={asset.id} className="bg-white border border-[#E2DFD6] flex flex-col">
-                    <div className="aspect-square bg-[#F2F0EA] overflow-hidden border-b border-[#E2DFD6]">
+                    <div className="aspect-square bg-white p-1.5 flex items-center justify-center overflow-hidden border-b border-[#E2DFD6]">
                       <img
                         src={asset.dataUrl}
                         alt={asset.name}
-                        className="w-full h-full object-cover"
+                        className="max-w-full max-h-full w-auto h-auto object-contain"
                       />
                     </div>
                     <div className="p-3 space-y-2 flex-1 flex flex-col justify-between">

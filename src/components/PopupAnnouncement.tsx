@@ -62,11 +62,11 @@ export function PopupAnnouncement({
         </button>
 
         {config.imageUrl && (
-          <div className="w-full h-44 bg-[#F2F0EA] border-b border-[#E2DFD6] overflow-hidden">
+          <div className="w-full max-h-64 bg-white border-b border-[#E2DFD6] flex items-center justify-center overflow-hidden">
             <ProductImage
               src={config.imageUrl}
               alt={config.title || 'Store announcement'}
-              className="w-full h-full object-cover"
+              className="w-full h-auto max-h-64 object-contain block"
             />
           </div>
         )}

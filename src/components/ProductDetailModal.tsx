@@ -84,7 +84,7 @@ export function ProductDetailModal({
               badge={isOutOfStock ? 'Out of Stock' : product.tag}
               badgeTone={isOutOfStock ? 'danger' : 'default'}
               intervalMs={5000}
-              aspectClassName="aspect-[4/3] md:aspect-square"
+              aspectClassName="min-h-[220px]"
               showThumbnails
             />
           </div>

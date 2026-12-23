@@ -110,13 +110,13 @@ export function CartDrawer({
             <ul className="divide-y divide-[#E2DFD6]">
               {items.map((item) => (
                 <li key={item.id} className="py-4 flex gap-4">
-                  <div className="w-20 h-20 bg-[#F2F0EA] shrink-0 overflow-hidden">
+                  <div className="w-20 h-20 bg-white border border-[#E2DFD6]/60 p-1 flex items-center justify-center shrink-0 overflow-hidden">
                     <ProductImage
                       src={item.imageUrl}
                       alt={item.productName}
                       title={item.productName}
                       objectPosition={item.imagePosition}
-                      className="w-full h-full object-cover"
+                      className="max-w-full max-h-full w-auto h-auto object-contain"
                     />
                   </div>
                   <div className="flex-1 min-w-0">

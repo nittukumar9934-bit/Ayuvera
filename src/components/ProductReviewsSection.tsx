@@ -300,11 +300,11 @@ export function ProductReviewsSection({
               </div>
 
               {photoPreviewUrl && (
-                <div className="relative inline-block border border-[#E2DFD6] bg-[#F2F0EA]">
+                <div className="relative inline-block border border-[#E2DFD6] bg-white p-1 max-w-full">
                   <img
                     src={photoPreviewUrl}
                     alt="Selected review photo preview"
-                    className="w-28 h-28 object-cover block"
+                    className="max-w-full sm:max-w-[260px] max-h-60 w-auto h-auto object-contain block"
                   />
                   <button
                     type="button"
@@ -425,12 +425,12 @@ export function ProductReviewsSection({
                         alt: `Review photo by ${review.authorName}`,
                       })
                     }
-                    className="block border border-[#E2DFD6] bg-[#F2F0EA] overflow-hidden hover:border-[#1B3B2F] transition-colors cursor-pointer"
+                    className="block border border-[#E2DFD6] bg-white p-1 max-w-full overflow-hidden hover:border-[#1B3B2F] transition-colors cursor-pointer"
                   >
                     <img
                       src={review.photoDataUrl}
                       alt={`Review photo by ${review.authorName}`}
-                      className="w-32 h-32 object-cover block"
+                      className="max-w-full sm:max-w-[260px] max-h-56 w-auto h-auto object-contain block"
                     />
                   </button>
                 )}

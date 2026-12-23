@@ -740,12 +740,12 @@ function StorefrontApp() {
                               alt: `Review photo by ${review.authorName}`,
                             })
                           }
-                          className="mb-4 self-start border border-[#E2DFD6] bg-[#F2F0EA] overflow-hidden hover:border-[#1B3B2F] transition-colors cursor-pointer"
+                          className="mb-4 self-start border border-[#E2DFD6] bg-white p-1 max-w-full overflow-hidden hover:border-[#1B3B2F] transition-colors cursor-pointer"
                         >
                           <img
                             src={review.photoDataUrl}
                             alt={`Review photo by ${review.authorName}`}
-                            className="w-24 h-24 object-cover block"
+                            className="max-w-full max-h-48 w-auto h-auto object-contain block"
                           />
                         </button>
                       )}

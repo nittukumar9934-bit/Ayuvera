@@ -41,6 +41,7 @@ export function ImageUploadField({
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [libraryLoading, setLibraryLoading] = useState(false);
   const [libraryItems, setLibraryItems] = useState<MediaAssetRecord[]>([]);
+  const [lastDimensions, setLastDimensions] = useState<{ w: number; h: number } | null>(null);
 
   const reportError = (msg: string) => {
     setLocalError(msg);
@@ -58,6 +59,7 @@ export function ImageUploadField({
         maxDimension,
       });
       onChange(toMediaUrl(asset.id));
+      setLastDimensions({ w: asset.width, h: asset.height });
       onUploaded?.(asset);
       setLibraryItems((prev) => [asset, ...prev.filter((item) => item.id !== asset.id)]);
     } catch (err) {
@@ -149,22 +151,22 @@ export function ImageUploadField({
         }`}
       >
         <div
-          className={`shrink-0 bg-[#F2F0EA] border border-[#E2DFD6] overflow-hidden relative ${
-            previewAspect === 'wide' ? 'w-full sm:w-36 h-24' : 'w-24 h-24'
+          className={`shrink-0 bg-white border border-[#E2DFD6] overflow-hidden relative flex items-center justify-center p-1 ${
+            previewAspect === 'wide' ? 'w-full sm:w-44 min-h-[96px] max-h-40' : 'w-full sm:w-36 min-h-[96px] max-h-40'
           }`}
         >
           {value ? (
             <ProductImage
               src={value}
               alt={label}
-              className="w-full h-full object-cover"
+              className="max-w-full max-h-36 w-auto h-auto object-contain block"
               title="Preview"
             />
           ) : (
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="w-full h-full flex flex-col items-center justify-center text-[11px] text-[#56605A] hover:text-[#1B3B2F] cursor-pointer px-2 text-center"
+              className="w-full h-full min-h-[88px] flex flex-col items-center justify-center text-[11px] text-[#56605A] hover:text-[#1B3B2F] cursor-pointer px-2 text-center"
             >
               <ImagePlus className="w-4 h-4 mb-1 opacity-70" />
               <span>Drop image or click</span>
@@ -214,8 +216,8 @@ export function ImageUploadField({
 
           <p className="text-[11px] text-[#56605A]">
             {isMediaUrl(value)
-              ? 'Using an uploaded image stored in your Media Library.'
-              : 'Upload JPG, PNG, or WebP from your computer or phone (auto-compressed for fast loading).'}
+              ? `Using uploaded image from Media Library${lastDimensions ? ` (${lastDimensions.w}×${lastDimensions.h} px — original ratio preserved)` : ' (original ratio preserved)'}.`
+              : 'Upload JPG, PNG, or WebP from your computer or phone (original aspect ratio preserved, auto-compressed for fast loading).'}
           </p>
         </div>
       </div>
@@ -262,15 +264,15 @@ export function ImageUploadField({
                         : 'border-[#E2DFD6] hover:border-[#1B3B2F]'
                     }`}
                   >
-                    <div className="aspect-square bg-[#F2F0EA] overflow-hidden">
+                    <div className="aspect-square bg-white p-1 flex items-center justify-center overflow-hidden">
                       <img
                         src={asset.dataUrl}
                         alt={asset.name}
-                        className="w-full h-full object-cover"
+                        className="max-w-full max-h-full w-auto h-auto object-contain"
                       />
                     </div>
-                    <div className="px-1.5 py-1 text-[10px] text-[#56605A] truncate">
-                      {formatBytes(asset.sizeBytes)}
+                    <div className="px-1.5 py-1 text-[10px] text-[#56605A] truncate tabular-nums">
+                      {asset.width}×{asset.height} · {formatBytes(asset.sizeBytes)}
                     </div>
                   </button>
                 );

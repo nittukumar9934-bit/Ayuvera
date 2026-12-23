@@ -84,21 +84,35 @@ export function ProductImageSlider({
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
     >
-      {/* Main Viewport */}
+      {/* Main Viewport — responsive with original image dimensions */}
       <div
-        className={`relative bg-[#F2F0EA] border border-[#E2DFD6] ${aspectClassName} overflow-hidden group`}
+        className={`relative bg-white border border-[#E2DFD6] ${aspectClassName} flex items-center justify-center overflow-hidden group`}
       >
-        <ProductImage
-          src={currentSrc}
-          alt={hasMultiple ? `${alt} — image ${index + 1} of ${slides.length}` : alt}
-          title={alt}
-          objectPosition={objectPosition}
-          className="w-full h-full object-cover transition-opacity duration-300"
-        />
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setLightboxOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setLightboxOpen(true);
+            }
+          }}
+          aria-label="Open full-size image view"
+          className="w-full flex items-center justify-center cursor-zoom-in"
+        >
+          <ProductImage
+            src={currentSrc}
+            alt={hasMultiple ? `${alt} — image ${index + 1} of ${slides.length}` : alt}
+            title={alt}
+            objectPosition={objectPosition}
+            className="w-full h-auto max-h-[75vh] object-contain block mx-auto transition-opacity duration-300"
+          />
+        </div>
 
         {badge && (
           <span
-            className={`absolute top-4 left-4 px-3 py-1 text-xs font-medium tracking-wide ${
+            className={`absolute top-4 left-4 px-3 py-1 text-xs font-medium tracking-wide pointer-events-none ${
               badgeTone === 'danger'
                 ? 'bg-[#7F1D1D] text-[#FAF9F6]'
                 : 'bg-[#FAF9F6]/92 text-[#1B3B2F]'
@@ -147,7 +161,7 @@ export function ProductImageSlider({
                     aria-label={`View image ${i + 1}`}
                     aria-current={active ? 'true' : undefined}
                     className={`h-1.5 transition-all cursor-pointer ${
-                      active ? 'w-6 bg-[#1B3B2F]' : 'w-2 bg-white/80 hover:bg-white'
+                      active ? 'w-6 bg-[#1B3B2F]' : 'w-2 bg-[#1A211D]/25 hover:bg-[#1A211D]/50'
                     }`}
                   />
                 );
@@ -161,7 +175,7 @@ export function ProductImageSlider({
         )}
       </div>
 
-      {/* Thumbnail Strip showing all images */}
+      {/* Thumbnail Strip showing all images without cropping */}
       {showThumbnails && hasMultiple && (
         <div
           className="grid grid-cols-5 sm:grid-cols-6 gap-2"
@@ -178,7 +192,7 @@ export function ProductImageSlider({
                 aria-selected={active}
                 aria-label={`Show image ${i + 1}`}
                 onClick={() => setIndex(i)}
-                className={`aspect-square bg-[#F2F0EA] border overflow-hidden transition-colors cursor-pointer ${
+                className={`aspect-square bg-white border p-1 flex items-center justify-center overflow-hidden transition-colors cursor-pointer ${
                   active
                     ? 'border-[#1B3B2F] ring-1 ring-[#1B3B2F]'
                     : 'border-[#E2DFD6] hover:border-[#1B3B2F]/60 opacity-80 hover:opacity-100'
@@ -187,7 +201,7 @@ export function ProductImageSlider({
                 <ProductImage
                   src={src}
                   alt={`${alt} thumbnail ${i + 1}`}
-                  className="w-full h-full object-cover"
+                  className="max-w-full max-h-full w-auto h-auto object-contain"
                 />
               </button>
             );
@@ -254,11 +268,11 @@ export function ProductImageSlider({
                   key={`lb-${i}`}
                   type="button"
                   onClick={() => setIndex(i)}
-                  className={`w-14 h-14 shrink-0 border-2 overflow-hidden cursor-pointer ${
+                  className={`w-14 h-14 shrink-0 border-2 bg-white p-0.5 flex items-center justify-center overflow-hidden cursor-pointer ${
                     i === index ? 'border-white' : 'border-white/30 opacity-70 hover:opacity-100'
                   }`}
                 >
-                  <ProductImage src={src} alt="" className="w-full h-full object-cover" />
+                  <ProductImage src={src} alt="" className="max-w-full max-h-full w-auto h-auto object-contain" />
                 </button>
               ))}
             </div>
